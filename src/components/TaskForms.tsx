@@ -106,14 +106,17 @@ export function CreateTaskForm({
         <input name="description" placeholder="Description (optional)" maxLength={2000} />
       </div>
       <div className="form-row">
-        <select name="assignee" aria-label="Assignee" defaultValue="">
-          <option value="">Unassigned</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        <label className="field-inline">
+          Assignee
+          <select name="assignee" defaultValue="">
+            <option value="">Unassigned</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field-inline">
           Start
           <input name="start_date" type="date" />

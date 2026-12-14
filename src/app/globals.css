@@ -1290,3 +1290,41 @@ tr.done td:first-child strong {
 .field-inline input {
   width: auto;
 }
+
+/* Task form: one row of controls, all the same height and aligned to the bottom edge. */
+.task-form .form-row:last-child {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.task-form .field-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0;
+}
+
+.task-form .field-inline input,
+.task-form .field-inline select {
+  width: 100%;
+}
+
+.task-form input,
+.task-form select,
+.task-form button {
+  height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .task-form .form-row:last-child {
+    grid-template-columns: 1fr 1fr;
+  }
+}
