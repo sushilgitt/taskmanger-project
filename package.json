@@ -4,7 +4,7 @@
   "private": true,
   "description": "Fast work-management app (starter)",
   "engines": {
-    "node": ">=20.9.0"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "next dev",
