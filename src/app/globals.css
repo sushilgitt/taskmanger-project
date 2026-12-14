@@ -1225,3 +1225,9 @@ tr.done td:first-child strong {
     min-height: 0;
   }
 }
+
+@media (min-width: 900px) {
+  .landing .features {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
