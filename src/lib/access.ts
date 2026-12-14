@@ -31,7 +31,7 @@ export async function canAccessProject(
       where p.id = $1 and p.workspace_id = $2
         and (
           exists (select 1 from workspace_members m
-                   where m.workspace_id = p.workspace_id and m.user_id = $3 and m.role = owner)
+                   where m.workspace_id = p.workspace_id and m.user_id = $3 and m.role = 'owner')
           or exists (select 1 from project_members pm
                       where pm.project_id = p.id and pm.user_id = $3)
         )`,
