@@ -7,9 +7,12 @@ create table if not exists users (
   id            uuid primary key default gen_random_uuid(),
   email         text not null unique,
   name          text not null,
-  password_hash text not null,
+  password_hash text,
   created_at    timestamptz not null default now()
 );
+
+-- Login now lives in Supabase Auth, so this column is no longer required.
+alter table users alter column password_hash drop not null;
 
 create table if not exists sessions (
   token_hash text primary key,
@@ -70,3 +73,34 @@ create table if not exists workspace_invites (
 );
 
 create index if not exists idx_invites_workspace on workspace_invites(workspace_id);
+
+-- Project access: who can see and work on each project. Workspace owners see every project.
+create table if not exists project_members (
+  project_id uuid not null references projects(id) on delete cascade,
+  user_id    uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (project_id, user_id)
+);
+
+create index if not exists idx_project_members_user on project_members(user_id);
+
+-- Task assignee and start date (due_date already exists).
+alter table tasks add column if not exists start_date date;
+alter table tasks add column if not exists assignee_id uuid references users(id) on delete set null;
+
+-- A workspace invite can also name a project to join.
+alter table workspace_invites add column if not exists project_id uuid references projects(id) on delete cascade;
+
+-- When someone leaves a workspace, drop their project access and unassign their tasks.
+create or replace function drop_project_access() returns trigger language plpgsql as $$
+begin
+  delete from project_members pm using projects p
+   where pm.project_id = p.id and p.workspace_id = old.workspace_id and pm.user_id = old.user_id;
+  update tasks t set assignee_id = null from projects p
+   where t.project_id = p.id and p.workspace_id = old.workspace_id and t.assignee_id = old.user_id;
+  return old;
+end $$;
+
+drop trigger if exists workspace_member_removed on workspace_members;
+create trigger workspace_member_removed after delete on workspace_members
+  for each row execute function drop_project_access();

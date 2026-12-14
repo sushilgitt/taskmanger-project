@@ -3,8 +3,9 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { acceptInvite, inviteMember, removeMember, revokeInvite } from "@/app/actions";
 
-export function InviteForm({ workspaceId }: { workspaceId: string }) {
+export function InviteForm({ workspaceId, projectId }: { workspaceId: string; projectId?: string }) {
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -15,12 +16,17 @@ export function InviteForm({ workspaceId }: { workspaceId: string }) {
     const email = (form.elements.namedItem("email") as HTMLInputElement).value;
     const role = (form.elements.namedItem("role") as HTMLSelectElement).value;
     setError(null);
+    setInfo(null);
     setCopied(false);
     startTransition(async () => {
-      const result = await inviteMember(workspaceId, { email, role });
+      const result = await inviteMember(workspaceId, { email, role, projectId });
       if (result && "error" in result && result.error) {
         setError(result.error);
         setLink(null);
+      } else if (result && "info" in result && result.info) {
+        setInfo(result.info);
+        setLink(null);
+        form.reset();
       } else if (result && "link" in result) {
         setLink(result.link);
         form.reset();
@@ -36,7 +42,12 @@ export function InviteForm({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="card">
-      <h2>Invite a teammate</h2>
+      <h2>{projectId ? "Invite to this project" : "Invite a teammate"}</h2>
+      {projectId && (
+        <p className="small muted">
+          New people also join the workspace. They&apos;ll see only the projects they&apos;re added to.
+        </p>
+      )}
       <form onSubmit={onSubmit} className="form-row">
         {error && <p className="error">{error}</p>}
         <input name="email" type="email" placeholder="teammate@company.com" required />
@@ -48,6 +59,8 @@ export function InviteForm({ workspaceId }: { workspaceId: string }) {
           {pending ? "Creating invite..." : "Create invite link"}
         </button>
       </form>
+
+      {info && <p className="notice">{info}</p>}
 
       {link && (
         <div className="invite-box">

@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { createProject, createTask, createWorkspace, deleteTask, updateTaskStatus } from "@/app/actions";
+import {
+  createProject,
+  createTask,
+  createWorkspace,
+  deleteTask,
+  updateTaskAssignee,
+  updateTaskStatus,
+} from "@/app/actions";
 import { STATUSES, STATUS_LABEL, type Status } from "@/lib/tasks";
+
+export type Member = { id: string; name: string };
 
 function valueOf(form: HTMLFormElement, name: string): string {
   const el = form.elements.namedItem(name);
@@ -60,7 +69,15 @@ export function CreateProjectForm({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-export function CreateTaskForm({ workspaceId, projectId }: { workspaceId: string; projectId: string }) {
+export function CreateTaskForm({
+  workspaceId,
+  projectId,
+  members,
+}: {
+  workspaceId: string;
+  projectId: string;
+  members: Member[];
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -72,6 +89,8 @@ export function CreateTaskForm({ workspaceId, projectId }: { workspaceId: string
       const result = await createTask(workspaceId, projectId, {
         title: valueOf(form, "title"),
         description: valueOf(form, "description"),
+        assigneeId: valueOf(form, "assignee"),
+        startDate: valueOf(form, "start_date"),
         dueDate: valueOf(form, "due_date"),
       });
       if (result?.error) setError(result.error);
@@ -80,14 +99,33 @@ export function CreateTaskForm({ workspaceId, projectId }: { workspaceId: string
   }
 
   return (
-    <form onSubmit={onSubmit} className="card form-row">
+    <form onSubmit={onSubmit} className="card task-form">
       {error && <p className="error">{error}</p>}
-      <input name="title" placeholder="Add a task..." required maxLength={200} />
-      <input name="description" placeholder="Description (optional)" maxLength={2000} />
-      <input name="due_date" type="date" aria-label="Due date" />
-      <button type="submit" disabled={pending}>
-        Add task
-      </button>
+      <div className="form-row">
+        <input name="title" placeholder="Add a task..." required maxLength={200} />
+        <input name="description" placeholder="Description (optional)" maxLength={2000} />
+      </div>
+      <div className="form-row">
+        <select name="assignee" aria-label="Assignee" defaultValue="">
+          <option value="">Unassigned</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+        <label className="field-inline">
+          Start
+          <input name="start_date" type="date" />
+        </label>
+        <label className="field-inline">
+          Due
+          <input name="due_date" type="date" />
+        </label>
+        <button type="submit" disabled={pending}>
+          Add task
+        </button>
+      </div>
     </form>
   );
 }
@@ -119,6 +157,53 @@ export function StatusForm({
         {STATUSES.map((s) => (
           <option key={s} value={s}>
             {STATUS_LABEL[s]}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="ghost" disabled={pending}>
+        Save
+      </button>
+    </form>
+  );
+}
+
+export function AssigneeForm({
+  workspaceId,
+  projectId,
+  taskId,
+  assigneeId,
+  members,
+}: {
+  workspaceId: string;
+  projectId: string;
+  taskId: string;
+  assigneeId: string | null;
+  members: Member[];
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setError(null);
+    startTransition(async () => {
+      const result = await updateTaskAssignee(workspaceId, projectId, {
+        taskId,
+        assigneeId: valueOf(form, "assignee"),
+      });
+      if (result?.error) setError(result.error);
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="inline-form">
+      {error && <span className="error small">{error}</span>}
+      <select name="assignee" defaultValue={assigneeId ?? ""} aria-label="Assignee" disabled={pending}>
+        <option value="">Unassigned</option>
+        {members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
           </option>
         ))}
       </select>

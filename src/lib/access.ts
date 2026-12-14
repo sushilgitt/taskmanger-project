@@ -24,11 +24,17 @@ export async function canAccessProject(
   userId: string,
 ): Promise<boolean> {
   if (!isUuid(projectId)) return false;
+  // Workspace owners see every project. Other members see only projects they were added to.
   const { rows } = await pool.query(
     `select 1
        from projects p
-       join workspace_members m on m.workspace_id = p.workspace_id
-      where p.id = $1 and p.workspace_id = $2 and m.user_id = $3`,
+      where p.id = $1 and p.workspace_id = $2
+        and (
+          exists (select 1 from workspace_members m
+                   where m.workspace_id = p.workspace_id and m.user_id = $3 and m.role = owner)
+          or exists (select 1 from project_members pm
+                      where pm.project_id = p.id and pm.user_id = $3)
+        )`,
     [projectId, workspaceId, userId],
   );
   return rows.length > 0;

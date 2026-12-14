@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CreateTaskForm, DeleteTaskButton, StatusForm } from "@/components/TaskForms";
+import { InviteForm } from "@/components/MemberForms";
+import { AddProjectMemberForm, RemoveProjectMemberButton } from "@/components/ProjectForms";
+import { AssigneeForm, CreateTaskForm, DeleteTaskButton, StatusForm, type Member } from "@/components/TaskForms";
 import { canAccessProject } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import { getWorkspaceRole } from "@/lib/invites";
 import { STATUSES, STATUS_LABEL, type Status, type Task } from "@/lib/tasks";
+
+type Person = { id: string; name: string; email: string };
 
 export default async function ProjectPage({
   params,
@@ -22,16 +27,38 @@ export default async function ProjectPage({
   const mode = view === "board" ? "board" : "list";
   const base = `/w/${workspaceId}/p/${projectId}`;
 
-  const [{ rows: [project] }, { rows: tasks }] = await Promise.all([
+  const [role, { rows: [project] }, { rows: tasks }, { rows: team }, { rows: candidates }] = await Promise.all([
+    getWorkspaceRole(workspaceId, user.id),
     pool.query<{ name: string }>("select name from projects where id = $1", [projectId]),
     pool.query<Task>(
-      `select id, title, description, status, due_date::text as due_date
-         from tasks
-        where project_id = $1
-        order by created_at`,
+      `select t.id, t.title, t.description, t.status,
+              t.start_date::text as start_date, t.due_date::text as due_date,
+              t.assignee_id, u.name as assignee_name
+         from tasks t
+         left join users u on u.id = t.assignee_id
+        where t.project_id = $1
+        order by t.created_at`,
       [projectId],
     ),
+    pool.query<Person>(
+      `select u.id, u.name, u.email
+         from project_members pm join users u on u.id = pm.user_id
+        where pm.project_id = $1
+        order by u.name`,
+      [projectId],
+    ),
+    pool.query<Person>(
+      `select u.id, u.name, u.email
+         from workspace_members m join users u on u.id = m.user_id
+        where m.workspace_id = $1
+          and not exists (select 1 from project_members pm where pm.project_id = $2 and pm.user_id = m.user_id)
+        order by u.name`,
+      [workspaceId, projectId],
+    ),
   ]);
+
+  const members: Member[] = team.map((p) => ({ id: p.id, name: p.name }));
+  const isOwner = role === "owner";
 
   return (
     <main className="container">
@@ -52,18 +79,56 @@ export default async function ProjectPage({
         </div>
       </div>
 
-      <CreateTaskForm workspaceId={workspaceId} projectId={projectId} />
+      <section className="card team-card">
+        <h2>Team on this project</h2>
+        {team.length === 0 ? (
+          <p className="muted small">No one is on this project yet.</p>
+        ) : (
+          <ul className="team-list">
+            {team.map((p) => (
+              <li key={p.id}>
+                <span>
+                  <strong>{p.name}</strong> <span className="muted small">{p.email}</span>
+                </span>
+                <RemoveProjectMemberButton workspaceId={workspaceId} projectId={projectId} userId={p.id} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <AddProjectMemberForm workspaceId={workspaceId} projectId={projectId} candidates={candidates} />
+      </section>
+
+      {isOwner && <InviteForm workspaceId={workspaceId} projectId={projectId} />}
+
+      <CreateTaskForm workspaceId={workspaceId} projectId={projectId} members={members} />
 
       {mode === "list" ? (
-        <ListView tasks={tasks} workspaceId={workspaceId} projectId={projectId} />
+        <ListView tasks={tasks} members={members} workspaceId={workspaceId} projectId={projectId} />
       ) : (
-        <BoardView tasks={tasks} workspaceId={workspaceId} projectId={projectId} />
+        <BoardView tasks={tasks} members={members} workspaceId={workspaceId} projectId={projectId} />
       )}
     </main>
   );
 }
 
-function ListView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspaceId: string; projectId: string }) {
+function timeline(task: Task): string {
+  if (task.start_date && task.due_date) return `${task.start_date} → ${task.due_date}`;
+  if (task.due_date) return `Due ${task.due_date}`;
+  if (task.start_date) return `Starts ${task.start_date}`;
+  return "—";
+}
+
+function ListView({
+  tasks,
+  members,
+  workspaceId,
+  projectId,
+}: {
+  tasks: Task[];
+  members: Member[];
+  workspaceId: string;
+  projectId: string;
+}) {
   if (tasks.length === 0) return <p className="muted">No tasks yet.</p>;
 
   return (
@@ -72,7 +137,8 @@ function ListView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspaceI
         <thead>
           <tr>
             <th>Task</th>
-            <th>Due</th>
+            <th>Assignee</th>
+            <th>Timeline</th>
             <th>Status</th>
             <th aria-label="Actions" />
           </tr>
@@ -84,14 +150,18 @@ function ListView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspaceI
                 <strong>{t.title}</strong>
                 {t.description && <div className="muted small">{t.description}</div>}
               </td>
-              <td className="muted">{t.due_date ?? "—"}</td>
               <td>
-                <StatusForm
+                <AssigneeForm
                   workspaceId={workspaceId}
                   projectId={projectId}
                   taskId={t.id}
-                  status={t.status}
+                  assigneeId={t.assignee_id}
+                  members={members}
                 />
+              </td>
+              <td className="muted">{timeline(t)}</td>
+              <td>
+                <StatusForm workspaceId={workspaceId} projectId={projectId} taskId={t.id} status={t.status} />
               </td>
               <td>
                 <DeleteTaskButton workspaceId={workspaceId} projectId={projectId} taskId={t.id} />
@@ -104,7 +174,17 @@ function ListView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspaceI
   );
 }
 
-function BoardView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspaceId: string; projectId: string }) {
+function BoardView({
+  tasks,
+  members,
+  workspaceId,
+  projectId,
+}: {
+  tasks: Task[];
+  members: Member[];
+  workspaceId: string;
+  projectId: string;
+}) {
   return (
     <div className="board">
       {STATUSES.map((status: Status) => {
@@ -118,7 +198,8 @@ function BoardView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspace
               <article key={t.id} className="card task-card">
                 <strong>{t.title}</strong>
                 {t.description && <p className="muted small">{t.description}</p>}
-                {t.due_date && <p className="muted small">Due {t.due_date}</p>}
+                <p className="muted small">{t.assignee_name ? `Assigned to ${t.assignee_name}` : "Unassigned"}</p>
+                <p className="muted small">{timeline(t)}</p>
                 <div className="task-actions">
                   <StatusForm workspaceId={workspaceId} projectId={projectId} taskId={t.id} status={t.status} />
                   <DeleteTaskButton workspaceId={workspaceId} projectId={projectId} taskId={t.id} />

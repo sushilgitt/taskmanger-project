@@ -8,17 +8,25 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pool } from "@/lib/db";
 import { INVITE_DAYS, getWorkspaceRole, hashInviteToken, newInviteToken, safeNext } from "@/lib/invites";
-import { createSession, destroySession, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { requireUser, syncProfile } from "@/lib/auth";
+import { createSupabaseServerClient } from "@/lib/supabase";
 import { canAccessProject, canAccessWorkspace, isUuid } from "@/lib/access";
 import { isStatus } from "@/lib/tasks";
 
-type Result = { error?: string } | void;
+type Result = { error?: string; info?: string } | void;
 
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-// ---------- Auth ----------
+// ---------- Auth (Supabase Auth) ----------
+
+function authMessage(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("already registered") || m.includes("already exists")) return "An account with this email already exists.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Too many attempts. Wait a minute and try again.";
+  return "Something went wrong. Please try again.";
+}
 
 export async function signUp(input: { name: string; email: string; password: string; next?: string }): Promise<Result> {
   const name = clean(input.name, 80);
@@ -29,14 +37,15 @@ export async function signUp(input: { name: string; email: string; password: str
     return { error: "Enter your name, a valid email, and a password of at least 8 characters." };
   }
 
-  const existing = await pool.query("select 1 from users where email = $1", [email]);
-  if (existing.rows.length > 0) return { error: "An account with this email already exists." };
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
+  if (error) return { error: authMessage(error.message) };
 
-  const { rows } = await pool.query<{ id: string }>(
-    "insert into users (email, name, password_hash) values ($1, $2, $3) returning id",
-    [email, name, await hashPassword(password)],
-  );
-  await createSession(rows[0].id);
+  // With email confirmation on, Supabase returns no session until the link is clicked.
+  if (!data.session) {
+    return { info: `We sent a confirmation link to ${email}. Open it to activate your account, then log in.` };
+  }
+  if (data.user) await syncProfile(data.user);
   redirect(safeNext(input.next));
 }
 
@@ -44,21 +53,43 @@ export async function logIn(input: { email: string; password: string; next?: str
   const email = clean(input.email, 200).toLowerCase();
   const password = typeof input.password === "string" ? input.password : "";
 
-  const { rows } = await pool.query<{ id: string; password_hash: string }>(
-    "select id, password_hash from users where email = $1",
-    [email],
-  );
-  const user = rows[0];
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.user) {
+    if (error?.message.toLowerCase().includes("not confirmed")) {
+      return { error: "Confirm your email first. Open the link we sent you, then log in." };
+    }
     return { error: "Email or password is incorrect." };
   }
-  await createSession(user.id);
+  await syncProfile(data.user);
   redirect(safeNext(input.next));
 }
 
 export async function logOut(): Promise<void> {
-  await destroySession();
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut();
   redirect("/login");
+}
+
+// Always answers the same way, so the form can't be used to find which emails have accounts.
+export async function requestPasswordReset(input: { email: string }): Promise<Result> {
+  const email = clean(input.email, 200).toLowerCase();
+  if (email.includes("@")) {
+    const supabase = await createSupabaseServerClient();
+    await supabase.auth.resetPasswordForEmail(email);
+  }
+  return { info: "If an account exists for that email, we've sent a link to reset the password." };
+}
+
+export async function updatePassword(input: { password: string }): Promise<Result> {
+  await requireUser();
+  const password = typeof input.password === "string" ? input.password : "";
+  if (password.length < 8) return { error: "Use a password of at least 8 characters." };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: "Couldn't update your password. Request a new reset link and try again." };
+  redirect("/app");
 }
 
 // ---------- Workspaces and projects ----------
@@ -87,16 +118,36 @@ export async function createProject(workspaceId: string, input: { name: string }
   const name = clean(input.name, 100);
   if (!name) return { error: "Enter a project name." };
 
-  await pool.query("insert into projects (workspace_id, name) values ($1, $2)", [workspaceId, name]);
+  const { rows } = await pool.query<{ id: string }>(
+    "insert into projects (workspace_id, name) values ($1, $2) returning id",
+    [workspaceId, name],
+  );
+  // The creator joins the project so they can see it right away.
+  await pool.query("insert into project_members (project_id, user_id) values ($1, $2)", [rows[0].id, user.id]);
   revalidatePath(`/w/${workspaceId}`);
 }
 
 // ---------- Tasks ----------
 
+// Accepts only real calendar dates in YYYY-MM-DD form.
+function dateOrNull(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(value + "T00:00:00Z");
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : value;
+}
+
+// Returns the user id if they are on the project, null for unassigned, or false if not allowed.
+async function validAssignee(projectId: string, raw: unknown): Promise<string | null | false> {
+  if (typeof raw !== "string" || raw === "") return null;
+  if (!isUuid(raw)) return false;
+  const { rows } = await pool.query("select 1 from project_members where project_id = $1 and user_id = $2", [projectId, raw]);
+  return rows.length > 0 ? raw : false;
+}
+
 export async function createTask(
   workspaceId: string,
   projectId: string,
-  input: { title: string; description?: string; dueDate?: string },
+  input: { title: string; description?: string; assigneeId?: string; startDate?: string; dueDate?: string },
 ): Promise<Result> {
   const user = await requireUser();
   if (!(await canAccessProject(projectId, workspaceId, user.id))) return { error: "Not allowed." };
@@ -104,14 +155,67 @@ export async function createTask(
   const title = clean(input.title, 200);
   if (!title) return { error: "Enter a task title." };
   const description = clean(input.description, 2000);
-  const dueRaw = clean(input.dueDate, 10);
-  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null;
+  const startDate = dateOrNull(clean(input.startDate, 10));
+  const dueDate = dateOrNull(clean(input.dueDate, 10));
+  if (startDate && dueDate && startDate > dueDate) return { error: "The start date must be on or before the due date." };
+
+  const assigneeId = await validAssignee(projectId, input.assigneeId);
+  if (assigneeId === false) return { error: "Assign someone who is on this project." };
 
   await pool.query(
-    `insert into tasks (project_id, title, description, due_date, created_by)
-     values ($1, $2, $3, $4, $5)`,
-    [projectId, title, description, dueDate, user.id],
+    `insert into tasks (project_id, title, description, start_date, due_date, assignee_id, created_by)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [projectId, title, description, startDate, dueDate, assigneeId, user.id],
   );
+  revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+}
+
+export async function updateTaskAssignee(
+  workspaceId: string,
+  projectId: string,
+  input: { taskId: string; assigneeId: string },
+): Promise<Result> {
+  const user = await requireUser();
+  if (!(await canAccessProject(projectId, workspaceId, user.id))) return { error: "Not allowed." };
+  if (!isUuid(input.taskId)) return { error: "Task not found." };
+
+  const assigneeId = await validAssignee(projectId, input.assigneeId);
+  if (assigneeId === false) return { error: "Assign someone who is on this project." };
+
+  await pool.query(
+    "update tasks set assignee_id = $1, updated_at = now() where id = $2 and project_id = $3",
+    [assigneeId, input.taskId, projectId],
+  );
+  revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+}
+
+// Adds someone who is already in the workspace to this project.
+export async function addProjectMember(workspaceId: string, projectId: string, input: { userId: string }): Promise<Result> {
+  const user = await requireUser();
+  if (!(await canAccessProject(projectId, workspaceId, user.id))) return { error: "Not allowed." };
+  if (!isUuid(input.userId)) return { error: "Pick a teammate." };
+
+  const { rows } = await pool.query(
+    "select 1 from workspace_members where workspace_id = $1 and user_id = $2",
+    [workspaceId, input.userId],
+  );
+  if (rows.length === 0) return { error: "That person isn't in this workspace. Invite them to the workspace first." };
+
+  await pool.query(
+    "insert into project_members (project_id, user_id) values ($1, $2) on conflict do nothing",
+    [projectId, input.userId],
+  );
+  revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+}
+
+// Removes someone from this project and unassigns their tasks here.
+export async function removeProjectMember(workspaceId: string, projectId: string, input: { userId: string }): Promise<Result> {
+  const user = await requireUser();
+  if (!(await canAccessProject(projectId, workspaceId, user.id))) return { error: "Not allowed." };
+  if (!isUuid(input.userId)) return { error: "Person not found." };
+
+  await pool.query("delete from project_members where project_id = $1 and user_id = $2", [projectId, input.userId]);
+  await pool.query("update tasks set assignee_id = null where project_id = $1 and assignee_id = $2", [projectId, input.userId]);
   revalidatePath(`/w/${workspaceId}/p/${projectId}`);
 }
 
@@ -168,7 +272,7 @@ async function requireOwner(workspaceId: string) {
 
 export async function inviteMember(
   workspaceId: string,
-  input: { email: string; role: string },
+  input: { email: string; role: string; projectId?: string },
 ): Promise<Result | { link: string }> {
   const user = await requireOwner(workspaceId);
 
@@ -176,12 +280,27 @@ export async function inviteMember(
   if (!email.includes("@")) return { error: "Enter a valid email address." };
   const role = input.role === "owner" ? "owner" : "member";
 
-  const existing = await pool.query(
-    `select 1 from workspace_members m join users u on u.id = m.user_id
+  // Optional: invite straight into a project. The person also joins the workspace.
+  const projectId = typeof input.projectId === "string" && isUuid(input.projectId) ? input.projectId : null;
+  if (projectId) {
+    const { rows } = await pool.query("select 1 from projects where id = $1 and workspace_id = $2", [projectId, workspaceId]);
+    if (rows.length === 0) return { error: "That project isn't in this workspace." };
+  }
+
+  const existing = await pool.query<{ id: string }>(
+    `select u.id from workspace_members m join users u on u.id = m.user_id
       where m.workspace_id = $1 and lower(u.email) = $2`,
     [workspaceId, email],
   );
-  if (existing.rows.length > 0) return { error: "That person is already a member." };
+  if (existing.rows.length > 0) {
+    if (!projectId) return { error: "That person is already a member." };
+    await pool.query(
+      "insert into project_members (project_id, user_id) values ($1, $2) on conflict do nothing",
+      [projectId, existing.rows[0].id],
+    );
+    revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+    return { info: "They're already in the workspace, so they've been added to the project." };
+  }
 
   const { token, hash } = newInviteToken();
   await pool.query(
@@ -189,11 +308,12 @@ export async function inviteMember(
     [workspaceId, email],
   );
   await pool.query(
-    `insert into workspace_invites (workspace_id, email, role, token_hash, invited_by, expires_at)
-     values ($1, $2, $3, $4, $5, now() + ($6 || ' days')::interval)`,
-    [workspaceId, email, role, hash, user.id, String(INVITE_DAYS)],
+    `insert into workspace_invites (workspace_id, email, role, token_hash, invited_by, expires_at, project_id)
+     values ($1, $2, $3, $4, $5, now() + ($6 || ' days')::interval, $7)`,
+    [workspaceId, email, role, hash, user.id, String(INVITE_DAYS), projectId],
   );
   revalidatePath(`/w/${workspaceId}/members`);
+  if (projectId) revalidatePath(`/w/${workspaceId}/p/${projectId}`);
   return { link: `${await appBaseUrl()}/invite/${token}` };
 }
 
@@ -235,8 +355,8 @@ export async function acceptInvite(input: { token: string }): Promise<Result> {
   const token = clean(input.token, 200);
   if (!token) return { error: "This invite link is invalid." };
 
-  const { rows } = await pool.query<{ id: string; workspace_id: string; email: string; role: string }>(
-    `select id, workspace_id, email, role from workspace_invites
+  const { rows } = await pool.query<{ id: string; workspace_id: string; email: string; role: string; project_id: string | null }>(
+    `select id, workspace_id, email, role, project_id from workspace_invites
       where token_hash = $1 and accepted_at is null and expires_at > now()`,
     [hashInviteToken(token)],
   );
@@ -251,8 +371,14 @@ export async function acceptInvite(input: { token: string }): Promise<Result> {
      on conflict (workspace_id, user_id) do nothing`,
     [invite.workspace_id, user.id, invite.role],
   );
+  if (invite.project_id) {
+    await pool.query(
+      "insert into project_members (project_id, user_id) values ($1, $2) on conflict do nothing",
+      [invite.project_id, user.id],
+    );
+  }
   await pool.query("update workspace_invites set accepted_at = now() where id = $1", [invite.id]);
-  redirect(`/w/${invite.workspace_id}`);
+  redirect(invite.project_id ? `/w/${invite.workspace_id}/p/${invite.project_id}` : `/w/${invite.workspace_id}`);
 }
 
 // ---------- Workspace settings ----------

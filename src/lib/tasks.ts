@@ -16,5 +16,8 @@ export type Task = {
   title: string;
   description: string;
   status: Status;
+  start_date: string | null;
   due_date: string | null;
+  assignee_id: string | null;
+  assignee_name: string | null;
 };
