@@ -254,3 +254,32 @@ export async function acceptInvite(input: { token: string }): Promise<Result> {
   await pool.query("update workspace_invites set accepted_at = now() where id = $1", [invite.id]);
   redirect(`/w/${invite.workspace_id}`);
 }
+
+// ---------- Workspace settings ----------
+
+export async function renameWorkspace(workspaceId: string, input: { name: string }): Promise<Result> {
+  await requireOwner(workspaceId);
+  const name = clean(input.name, 80);
+  if (!name) return { error: "Enter a workspace name." };
+
+  await pool.query("update workspaces set name = $1 where id = $2", [name, workspaceId]);
+  revalidatePath(`/w/${workspaceId}`);
+  revalidatePath(`/w/${workspaceId}/settings`);
+  revalidatePath("/app");
+}
+
+// Deletes the workspace and, through foreign-key cascades, its projects, tasks,
+// members, and invites. The caller must type the exact workspace name to confirm.
+export async function deleteWorkspace(workspaceId: string, input: { confirmName: string }): Promise<Result> {
+  await requireOwner(workspaceId);
+
+  const { rows } = await pool.query<{ name: string }>("select name from workspaces where id = $1", [workspaceId]);
+  const current = rows[0];
+  if (!current) return { error: "Workspace not found." };
+  if (clean(input.confirmName, 80) !== current.name) {
+    return { error: "The name doesn't match. Type the workspace name exactly to delete it." };
+  }
+
+  await pool.query("delete from workspaces where id = $1", [workspaceId]);
+  redirect("/app");
+}

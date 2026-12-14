@@ -39,6 +39,14 @@ export function AppNav({ userName }: Props) {
               Members
             </Link>
           )}
+          {workspaceId && (
+            <Link
+              href={`/w/${workspaceId}/settings`}
+              className={`nav-link${pathname.endsWith("/settings") ? " active" : ""}`}
+            >
+              Settings
+            </Link>
+          )}
         </nav>
       </div>
 
