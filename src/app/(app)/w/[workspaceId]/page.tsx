@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createProject } from "@/app/actions";
+import { CreateProjectForm } from "@/components/TaskForms";
 import { canAccessWorkspace } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
@@ -45,10 +45,7 @@ export default async function WorkspacePage({
         ))}
       </div>
 
-      <form action={createProject.bind(null, workspaceId)} className="card form-row">
-        <input name="name" placeholder="New project name" required maxLength={100} />
-        <button type="submit">Create project</button>
-      </form>
+      <CreateProjectForm workspaceId={workspaceId} />
     </main>
   );
 }

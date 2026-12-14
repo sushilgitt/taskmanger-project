@@ -1,18 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createTask, deleteTask, updateTaskStatus } from "@/app/actions";
+import { CreateTaskForm, DeleteTaskButton, StatusForm } from "@/components/TaskForms";
 import { canAccessProject } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { STATUSES, STATUS_LABEL, type Status, type Task } from "@/lib/tasks";
 
-type Params = Promise<{ workspaceId: string; projectId: string }>;
-
 export default async function ProjectPage({
   params,
   searchParams,
 }: {
-  params: Params;
+  params: Promise<{ workspaceId: string; projectId: string }>;
   searchParams: Promise<{ view?: string }>;
 }) {
   const user = await requireUser();
@@ -35,13 +33,11 @@ export default async function ProjectPage({
     ),
   ]);
 
-  const addTask = createTask.bind(null, workspaceId, projectId);
-
   return (
     <main className="container">
       <nav className="crumbs">
-        <Link href="/app">Workspaces</Link> /{" "}
-        <Link href={`/w/${workspaceId}`}>{"Projects"}</Link> / <span>{project.name}</span>
+        <Link href="/app">Workspaces</Link> / <Link href={`/w/${workspaceId}`}>Projects</Link> /{" "}
+        <span>{project.name}</span>
       </nav>
 
       <div className="toolbar">
@@ -56,12 +52,7 @@ export default async function ProjectPage({
         </div>
       </div>
 
-      <form action={addTask} className="card form-row">
-        <input name="title" placeholder="Add a task..." required maxLength={200} />
-        <input name="description" placeholder="Description (optional)" maxLength={2000} />
-        <input name="due_date" type="date" aria-label="Due date" />
-        <button type="submit">Add task</button>
-      </form>
+      <CreateTaskForm workspaceId={workspaceId} projectId={projectId} />
 
       {mode === "list" ? (
         <ListView tasks={tasks} workspaceId={workspaceId} projectId={projectId} />
@@ -95,10 +86,15 @@ function ListView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspaceI
               </td>
               <td className="muted">{t.due_date ?? "—"}</td>
               <td>
-                <StatusForm task={t} workspaceId={workspaceId} projectId={projectId} />
+                <StatusForm
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  taskId={t.id}
+                  status={t.status}
+                />
               </td>
               <td>
-                <DeleteForm task={t} workspaceId={workspaceId} projectId={projectId} />
+                <DeleteTaskButton workspaceId={workspaceId} projectId={projectId} taskId={t.id} />
               </td>
             </tr>
           ))}
@@ -124,8 +120,8 @@ function BoardView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspace
                 {t.description && <p className="muted small">{t.description}</p>}
                 {t.due_date && <p className="muted small">Due {t.due_date}</p>}
                 <div className="task-actions">
-                  <StatusForm task={t} workspaceId={workspaceId} projectId={projectId} />
-                  <DeleteForm task={t} workspaceId={workspaceId} projectId={projectId} />
+                  <StatusForm workspaceId={workspaceId} projectId={projectId} taskId={t.id} status={t.status} />
+                  <DeleteTaskButton workspaceId={workspaceId} projectId={projectId} taskId={t.id} />
                 </div>
               </article>
             ))}
@@ -133,36 +129,5 @@ function BoardView({ tasks, workspaceId, projectId }: { tasks: Task[]; workspace
         );
       })}
     </div>
-  );
-}
-
-function StatusForm({ task, workspaceId, projectId }: { task: Task; workspaceId: string; projectId: string }) {
-  const action = updateTaskStatus.bind(null, workspaceId, projectId);
-  return (
-    <form action={action} className="inline-form">
-      <input type="hidden" name="taskId" value={task.id} />
-      <select name="status" defaultValue={task.status} aria-label="Status">
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {STATUS_LABEL[s]}
-          </option>
-        ))}
-      </select>
-      <button type="submit" className="ghost">
-        Save
-      </button>
-    </form>
-  );
-}
-
-function DeleteForm({ task, workspaceId, projectId }: { task: Task; workspaceId: string; projectId: string }) {
-  const action = deleteTask.bind(null, workspaceId, projectId);
-  return (
-    <form action={action}>
-      <input type="hidden" name="taskId" value={task.id} />
-      <button type="submit" className="ghost danger">
-        Delete
-      </button>
-    </form>
   );
 }

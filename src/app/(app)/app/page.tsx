@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createWorkspace } from "@/app/actions";
+import { CreateWorkspaceForm } from "@/components/TaskForms";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
@@ -29,10 +29,7 @@ export default async function WorkspacesPage() {
         ))}
       </div>
 
-      <form action={createWorkspace} className="card form-row">
-        <input name="name" placeholder="New workspace name" required maxLength={80} />
-        <button type="submit">Create workspace</button>
-      </form>
+      <CreateWorkspaceForm />
     </main>
   );
 }

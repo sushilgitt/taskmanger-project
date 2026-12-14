@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { logOut } from "@/app/actions";
+import { LogoutButton } from "@/components/AuthForms";
 import { requireUser } from "@/lib/auth";
 
 // Every page inside (app) requires a logged-in user.
@@ -14,11 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Link>
         <div className="userbox">
           <span className="muted">{user.name}</span>
-          <form action={logOut}>
-            <button type="submit" className="ghost">
-              Log out
-            </button>
-          </form>
+          <LogoutButton />
         </div>
       </header>
       {children}
