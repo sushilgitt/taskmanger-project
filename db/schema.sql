@@ -1,4 +1,7 @@
 -- TaskFlow schema. Safe to run more than once.
+-- All tables live in their own schema so they never touch other tables in the same database.
+create schema if not exists taskflow;
+set search_path to taskflow;
 
 create table if not exists users (
   id            uuid primary key default gen_random_uuid(),
