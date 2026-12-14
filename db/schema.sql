@@ -55,3 +55,18 @@ create index if not exists idx_sessions_user on sessions(user_id);
 create index if not exists idx_members_user on workspace_members(user_id);
 create index if not exists idx_projects_workspace on projects(workspace_id);
 create index if not exists idx_tasks_project_status on tasks(project_id, status);
+
+-- Workspace invites. Only a hash of the invite token is stored.
+create table if not exists workspace_invites (
+  id           uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  email        text not null,
+  role         text not null default 'member' check (role in ('owner', 'member')),
+  token_hash   text not null unique,
+  invited_by   uuid references users(id) on delete set null,
+  expires_at   timestamptz not null,
+  accepted_at  timestamptz,
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists idx_invites_workspace on workspace_invites(workspace_id);

@@ -8,7 +8,7 @@ function valueOf(form: HTMLFormElement, name: string): string {
   return el instanceof HTMLInputElement ? el.value : "";
 }
 
-export function SignupForm() {
+export function SignupForm({ next, prefillEmail }: { next?: string; prefillEmail?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -21,6 +21,7 @@ export function SignupForm() {
         name: valueOf(form, "name"),
         email: valueOf(form, "email"),
         password: valueOf(form, "password"),
+        next,
       });
       if (result?.error) setError(result.error);
     });
@@ -35,7 +36,7 @@ export function SignupForm() {
       </label>
       <label>
         Email
-        <input name="email" type="email" required autoComplete="email" />
+        <input name="email" type="email" required autoComplete="email" defaultValue={prefillEmail} />
       </label>
       <label>
         Password (min. 8 characters)
@@ -48,7 +49,7 @@ export function SignupForm() {
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ next, prefillEmail }: { next?: string; prefillEmail?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -60,6 +61,7 @@ export function LoginForm() {
       const result = await logIn({
         email: valueOf(form, "email"),
         password: valueOf(form, "password"),
+        next,
       });
       if (result?.error) setError(result.error);
     });
@@ -70,7 +72,7 @@ export function LoginForm() {
       {error && <p className="error">{error}</p>}
       <label>
         Email
-        <input name="email" type="email" required autoComplete="email" />
+        <input name="email" type="email" required autoComplete="email" defaultValue={prefillEmail} />
       </label>
       <label>
         Password

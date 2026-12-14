@@ -4,8 +4,10 @@
 // Returning { error } lets the form show a message without a redirect.
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pool } from "@/lib/db";
+import { INVITE_DAYS, getWorkspaceRole, hashInviteToken, newInviteToken, safeNext } from "@/lib/invites";
 import { createSession, destroySession, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { canAccessProject, canAccessWorkspace, isUuid } from "@/lib/access";
 import { isStatus } from "@/lib/tasks";
@@ -18,7 +20,7 @@ function clean(value: unknown, max: number): string {
 
 // ---------- Auth ----------
 
-export async function signUp(input: { name: string; email: string; password: string }): Promise<Result> {
+export async function signUp(input: { name: string; email: string; password: string; next?: string }): Promise<Result> {
   const name = clean(input.name, 80);
   const email = clean(input.email, 200).toLowerCase();
   const password = typeof input.password === "string" ? input.password : "";
@@ -35,10 +37,10 @@ export async function signUp(input: { name: string; email: string; password: str
     [email, name, await hashPassword(password)],
   );
   await createSession(rows[0].id);
-  redirect("/app");
+  redirect(safeNext(input.next));
 }
 
-export async function logIn(input: { email: string; password: string }): Promise<Result> {
+export async function logIn(input: { email: string; password: string; next?: string }): Promise<Result> {
   const email = clean(input.email, 200).toLowerCase();
   const password = typeof input.password === "string" ? input.password : "";
 
@@ -51,7 +53,7 @@ export async function logIn(input: { email: string; password: string }): Promise
     return { error: "Email or password is incorrect." };
   }
   await createSession(user.id);
-  redirect("/app");
+  redirect(safeNext(input.next));
 }
 
 export async function logOut(): Promise<void> {
@@ -145,4 +147,110 @@ export async function deleteTask(
 
   await pool.query("delete from tasks where id = $1 and project_id = $2", [taskId, projectId]);
   revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+}
+
+// ---------- Members and invites ----------
+
+async function appBaseUrl(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+// Only workspace owners can manage members.
+async function requireOwner(workspaceId: string) {
+  const user = await requireUser();
+  const role = isUuid(workspaceId) ? await getWorkspaceRole(workspaceId, user.id) : null;
+  if (role !== "owner") throw new Error("Only owners can manage members.");
+  return user;
+}
+
+export async function inviteMember(
+  workspaceId: string,
+  input: { email: string; role: string },
+): Promise<Result | { link: string }> {
+  const user = await requireOwner(workspaceId);
+
+  const email = clean(input.email, 200).toLowerCase();
+  if (!email.includes("@")) return { error: "Enter a valid email address." };
+  const role = input.role === "owner" ? "owner" : "member";
+
+  const existing = await pool.query(
+    `select 1 from workspace_members m join users u on u.id = m.user_id
+      where m.workspace_id = $1 and lower(u.email) = $2`,
+    [workspaceId, email],
+  );
+  if (existing.rows.length > 0) return { error: "That person is already a member." };
+
+  const { token, hash } = newInviteToken();
+  await pool.query(
+    "delete from workspace_invites where workspace_id = $1 and lower(email) = $2 and accepted_at is null",
+    [workspaceId, email],
+  );
+  await pool.query(
+    `insert into workspace_invites (workspace_id, email, role, token_hash, invited_by, expires_at)
+     values ($1, $2, $3, $4, $5, now() + ($6 || ' days')::interval)`,
+    [workspaceId, email, role, hash, user.id, String(INVITE_DAYS)],
+  );
+  revalidatePath(`/w/${workspaceId}/members`);
+  return { link: `${await appBaseUrl()}/invite/${token}` };
+}
+
+export async function revokeInvite(workspaceId: string, input: { inviteId: string }): Promise<Result> {
+  await requireOwner(workspaceId);
+  const inviteId = clean(input.inviteId, 64);
+  if (!isUuid(inviteId)) return { error: "Invalid invite." };
+  await pool.query(
+    "delete from workspace_invites where id = $1 and workspace_id = $2 and accepted_at is null",
+    [inviteId, workspaceId],
+  );
+  revalidatePath(`/w/${workspaceId}/members`);
+}
+
+export async function removeMember(workspaceId: string, input: { userId: string }): Promise<Result> {
+  const user = await requireOwner(workspaceId);
+  const targetId = clean(input.userId, 64);
+  if (!isUuid(targetId)) return { error: "Invalid member." };
+  if (targetId === user.id) return { error: "You can't remove yourself." };
+
+  const { rows } = await pool.query<{ role: string }>(
+    "select role from workspace_members where workspace_id = $1 and user_id = $2",
+    [workspaceId, targetId],
+  );
+  if (rows[0]?.role === "owner") {
+    const owners = await pool.query<{ n: number }>(
+      "select count(*)::int as n from workspace_members where workspace_id = $1 and role = 'owner'",
+      [workspaceId],
+    );
+    if (owners.rows[0].n <= 1) return { error: "A workspace needs at least one owner." };
+  }
+
+  await pool.query("delete from workspace_members where workspace_id = $1 and user_id = $2", [workspaceId, targetId]);
+  revalidatePath(`/w/${workspaceId}/members`);
+}
+
+export async function acceptInvite(input: { token: string }): Promise<Result> {
+  const user = await requireUser();
+  const token = clean(input.token, 200);
+  if (!token) return { error: "This invite link is invalid." };
+
+  const { rows } = await pool.query<{ id: string; workspace_id: string; email: string; role: string }>(
+    `select id, workspace_id, email, role from workspace_invites
+      where token_hash = $1 and accepted_at is null and expires_at > now()`,
+    [hashInviteToken(token)],
+  );
+  const invite = rows[0];
+  if (!invite) return { error: "This invite is invalid or has expired." };
+  if (invite.email.toLowerCase() !== user.email.toLowerCase()) {
+    return { error: "This invite was sent to a different email address. Log in with that account to join." };
+  }
+
+  await pool.query(
+    `insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)
+     on conflict (workspace_id, user_id) do nothing`,
+    [invite.workspace_id, user.id, invite.role],
+  );
+  await pool.query("update workspace_invites set accepted_at = now() where id = $1", [invite.id]);
+  redirect(`/w/${invite.workspace_id}`);
 }
