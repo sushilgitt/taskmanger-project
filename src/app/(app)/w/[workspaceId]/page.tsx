@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CreateProjectForm } from "@/components/TaskForms";
-import { canAccessWorkspace } from "@/lib/access";
+import { isUuid } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { getWorkspaceRole } from "@/lib/invites";
@@ -13,9 +13,10 @@ export default async function WorkspacePage({
 }) {
   const user = await requireUser();
   const { workspaceId } = await params;
-  if (!(await canAccessWorkspace(workspaceId, user.id))) notFound();
-
+  // One lookup gives both the access check (role is null for non-members) and the role.
+  if (!isUuid(workspaceId)) notFound();
   const role = await getWorkspaceRole(workspaceId, user.id);
+  if (!role) notFound();
 
   const [{ rows: [workspace] }, { rows: projects }] = await Promise.all([
     pool.query<{ name: string }>("select name from workspaces where id = $1", [workspaceId]),

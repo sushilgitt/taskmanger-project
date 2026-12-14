@@ -18,6 +18,28 @@ export async function canAccessWorkspace(workspaceId: string, userId: string): P
   return rows.length > 0;
 }
 
+// One query that does the access check and returns the project name, for page loads.
+export async function getAccessibleProject(
+  projectId: string,
+  workspaceId: string,
+  userId: string,
+): Promise<{ name: string } | null> {
+  if (!isUuid(projectId)) return null;
+  const { rows } = await pool.query<{ name: string }>(
+    `select p.name
+       from projects p
+      where p.id = $1 and p.workspace_id = $2
+        and (
+          exists (select 1 from workspace_members m
+                   where m.workspace_id = p.workspace_id and m.user_id = $3 and m.role = 'owner')
+          or exists (select 1 from project_members pm
+                      where pm.project_id = p.id and pm.user_id = $3)
+        )`,
+    [projectId, workspaceId, userId],
+  );
+  return rows[0] ?? null;
+}
+
 export async function canAccessProject(
   projectId: string,
   workspaceId: string,

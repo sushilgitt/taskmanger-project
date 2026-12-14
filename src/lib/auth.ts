@@ -1,14 +1,15 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
 import { pool } from "./db";
 import { createSupabaseServerClient } from "./supabase";
 
 export type SessionUser = { id: string; name: string; email: string };
 
+type ProfileSource = { id: string; email?: string | null; user_metadata?: Record<string, unknown> | null };
+
 // Supabase Auth owns login, passwords, and sessions. Our `users` table keeps the app's
 // profile (name and email), keyed by the same id as the Supabase user.
-export async function syncProfile(user: User): Promise<SessionUser | null> {
+export async function syncProfile(user: ProfileSource): Promise<SessionUser | null> {
   const email = (user.email ?? "").toLowerCase();
   const name = (typeof user.user_metadata?.name === "string" && user.user_metadata.name) || email;
 
@@ -24,11 +25,18 @@ export async function syncProfile(user: User): Promise<SessionUser | null> {
 }
 
 // cache() makes this run once per request even if several components call it.
+// getClaims() verifies the session JWT locally (keys are cached), so a page load does not
+// make a network call to Supabase Auth. proxy.ts keeps the session cookies fresh.
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
-  return syncProfile(data.user);
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return syncProfile({
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : null,
+    user_metadata: (claims.user_metadata as Record<string, unknown> | undefined) ?? null,
+  });
 });
 
 export async function requireUser(): Promise<SessionUser> {

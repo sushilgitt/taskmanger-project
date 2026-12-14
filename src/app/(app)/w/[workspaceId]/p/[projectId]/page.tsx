@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { InviteForm } from "@/components/MemberForms";
 import { AddProjectMemberForm, RemoveProjectMemberButton } from "@/components/ProjectForms";
 import { AssigneeForm, CreateTaskForm, DeleteTaskButton, StatusForm, type Member } from "@/components/TaskForms";
-import { canAccessProject } from "@/lib/access";
+import { getAccessibleProject } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { getWorkspaceRole } from "@/lib/invites";
@@ -22,14 +22,15 @@ export default async function ProjectPage({
   const { workspaceId, projectId } = await params;
   const { view } = await searchParams;
 
-  if (!(await canAccessProject(projectId, workspaceId, user.id))) notFound();
+  // Access check and project name in one query. Nothing else loads until access is confirmed.
+  const project = await getAccessibleProject(projectId, workspaceId, user.id);
+  if (!project) notFound();
 
   const mode = view === "board" ? "board" : "list";
   const base = `/w/${workspaceId}/p/${projectId}`;
 
-  const [role, { rows: [project] }, { rows: tasks }, { rows: team }, { rows: candidates }] = await Promise.all([
+  const [role, { rows: tasks }, { rows: team }, { rows: candidates }] = await Promise.all([
     getWorkspaceRole(workspaceId, user.id),
-    pool.query<{ name: string }>("select name from projects where id = $1", [projectId]),
     pool.query<Task>(
       `select t.id, t.title, t.description, t.status,
               t.start_date::text as start_date, t.due_date::text as due_date,
