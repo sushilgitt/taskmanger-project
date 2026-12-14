@@ -42,14 +42,16 @@ export default async function HomePage() {
         <h1>
           Plan work. <span className="gradient-text">Ship faster.</span>
         </h1>
-        <p>TaskFlow keeps your team&apos;s projects, tasks, and deadlines in one fast, clear place.</p>
-        <div className="hero-actions">
-          <Link href="/signup" className="btn btn-lg">
-            Create free account
-          </Link>
-          <Link href="/login" className="btn btn-lg ghost">
-            Log in
-          </Link>
+        <div className="hero-copy">
+          <p>TaskFlow keeps your team&apos;s projects, tasks, and deadlines in one fast, clear place.</p>
+          <div className="hero-actions">
+            <Link href="/signup" className="btn btn-lg">
+              Create free account
+            </Link>
+            <Link href="/login" className="btn btn-lg ghost">
+              Log in
+            </Link>
+          </div>
         </div>
       </section>
 
