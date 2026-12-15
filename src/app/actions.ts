@@ -427,3 +427,58 @@ export async function setHomeWidget(widgetId: string, enabled: boolean): Promise
   });
   revalidatePath("/app");
 }
+
+// Project-level management. Only the workspace owner can rename or delete a project.
+async function ownerOfWorkspace(workspaceId: string): Promise<boolean> {
+  const user = await requireUser();
+  return isUuid(workspaceId) && (await getWorkspaceRole(workspaceId, user.id)) === "owner";
+}
+
+export async function renameProject(
+  workspaceId: string,
+  projectId: string,
+  input: { name: string },
+): Promise<Result> {
+  if (!isUuid(projectId) || !(await ownerOfWorkspace(workspaceId))) {
+    return { error: "Only workspace owners can change projects." };
+  }
+  const name = clean(input.name, 80);
+  if (!name) return { error: "Enter a project name." };
+
+  await pool.query("update projects set name = $1 where id = $2 and workspace_id = $3", [name, projectId, workspaceId]);
+  revalidatePath(`/w/${workspaceId}`);
+  revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+  revalidatePath("/app");
+  revalidatePath("/projects");
+  revalidatePath("/portfolios");
+  revalidatePath("/my-tasks");
+}
+
+// Deletes the project with its tasks and team links. The caller must type the exact project name.
+export async function deleteProject(
+  workspaceId: string,
+  projectId: string,
+  input: { confirmName: string },
+): Promise<Result> {
+  if (!isUuid(projectId) || !(await ownerOfWorkspace(workspaceId))) {
+    return { error: "Only workspace owners can delete projects." };
+  }
+
+  const { rows } = await pool.query<{ name: string }>(
+    "select name from projects where id = $1 and workspace_id = $2",
+    [projectId, workspaceId],
+  );
+  const current = rows[0];
+  if (!current) return { error: "Project not found." };
+  if (clean(input.confirmName, 80) !== current.name) {
+    return { error: "The name doesn't match. Type the project name exactly to delete it." };
+  }
+
+  await pool.query("delete from projects where id = $1 and workspace_id = $2", [projectId, workspaceId]);
+  revalidatePath("/app");
+  revalidatePath("/projects");
+  revalidatePath("/portfolios");
+  revalidatePath("/my-tasks");
+  revalidatePath(`/w/${workspaceId}`);
+  redirect(`/w/${workspaceId}`);
+}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Greeting, TodayLabel } from "@/components/HomeGreeting";
+import { ProjectMenu } from "@/components/ProjectMenu";
 import { TaskCheck } from "@/components/TaskCheck";
 import { requireUser } from "@/lib/auth";
 import { getHomeProjects, getHomeStats, getMyTaskCounts, getMyTasks, type TaskFilter } from "@/lib/myTasks";
@@ -204,7 +205,7 @@ export default async function HomePage({
           ) : (
             <ul className="project-lines">
               {projects.map((p) => (
-                <li key={p.id}>
+                <li key={p.id} className="project-row">
                   <Link href={`/w/${p.workspace_id}/p/${p.id}`} className="project-line">
                     <span className="project-glyph" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -223,6 +224,12 @@ export default async function HomePage({
                       </span>
                     </span>
                   </Link>
+                  <ProjectMenu
+                    workspaceId={p.workspace_id}
+                    projectId={p.id}
+                    name={p.name}
+                    isOwner={workspaces.find((w) => w.id === p.workspace_id)?.role === "owner"}
+                  />
                 </li>
               ))}
             </ul>

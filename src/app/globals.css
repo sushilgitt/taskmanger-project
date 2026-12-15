@@ -2625,3 +2625,45 @@ body:has(.app-shell) {
   width: 22px;
   height: 22px;
 }
+
+/* ---------- Project options menu ---------- */
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.project-row > .project-line {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.project-menu .menu-panel {
+  min-width: 220px;
+}
+
+/* Buttons inside the menu look like the menu links, not like primary buttons. */
+.app-shell .menu-panel button.menu-item,
+.app-shell .menu-panel button.menu-item:hover:not(:disabled) {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent !important;
+  color: var(--fg) !important;
+  font-size: 0.92rem;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-shell .menu-panel button.menu-item:hover:not(:disabled) {
+  background: var(--surface-2) !important;
+}
+
+.project-settings {
+  margin-top: 1rem;
+}

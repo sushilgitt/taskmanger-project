@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getProjectRollup } from "@/lib/projects";
 import { getSidebarData } from "@/lib/nav";
+import { ProjectMenu } from "@/components/ProjectMenu";
 
 // Projects you can open, grouped by workspace, with a shortcut to create one in each.
 export default async function ProjectsPage() {
@@ -44,6 +45,12 @@ export default async function ProjectsPage() {
                         {p.total} {p.total === 1 ? "task" : "tasks"}
                       </span>
                     </span>
+                    <ProjectMenu
+                      workspaceId={w.id}
+                      projectId={p.id}
+                      name={p.name}
+                      isOwner={w.role === "owner"}
+                    />
                   </li>
                 ))}
               </ul>

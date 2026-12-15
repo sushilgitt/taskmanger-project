@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InviteForm } from "@/components/MemberForms";
 import { AddProjectMemberForm, RemoveProjectMemberButton } from "@/components/ProjectForms";
+import { DeleteProjectForm, RenameProjectForm } from "@/components/ProjectSettingsForms";
 import { AssigneeForm, CreateTaskForm, DeleteTaskButton, StatusForm, type Member } from "@/components/TaskForms";
 import { getAccessibleProject } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
@@ -80,7 +81,7 @@ export default async function ProjectPage({
         </div>
       </div>
 
-      <section className="card team-card">
+      <section className="card team-card" id="team">
         <h2>Team on this project</h2>
         {team.length === 0 ? (
           <p className="muted small">No one is on this project yet.</p>
@@ -107,6 +108,12 @@ export default async function ProjectPage({
         <ListView tasks={tasks} members={members} workspaceId={workspaceId} projectId={projectId} />
       ) : (
         <BoardView tasks={tasks} members={members} workspaceId={workspaceId} projectId={projectId} />
+      )}
+      {isOwner && (
+        <section id="project-settings" className="project-settings">
+          <RenameProjectForm workspaceId={workspaceId} projectId={projectId} currentName={project.name} />
+          <DeleteProjectForm workspaceId={workspaceId} projectId={projectId} projectName={project.name} />
+        </section>
       )}
     </main>
   );
