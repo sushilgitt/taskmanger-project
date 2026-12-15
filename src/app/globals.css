@@ -2825,3 +2825,28 @@ body:has(.app-shell) {
   color: var(--subtle);
   text-decoration: line-through;
 }
+
+/* The app-shell button rule paints every button blue. Task titles and the task dialog's own buttons keep their plain look. */
+.app-shell button.task-open,
+.app-shell button.task-open:hover:not(:disabled) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: inherit !important;
+}
+.app-shell button.task-complete,
+.app-shell button.task-complete:hover:not(:disabled) {
+  background: transparent !important;
+  border: 1px solid var(--border) !important;
+  color: var(--fg) !important;
+}
+.app-shell button.task-complete.is-done {
+  border-color: var(--green-strong) !important;
+  color: var(--green-strong) !important;
+}
+.app-shell button.task-dialog-close,
+.app-shell button.task-dialog-close:hover:not(:disabled) {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--muted) !important;
+}
