@@ -2811,3 +2811,17 @@ body:has(.app-shell) {
     gap: 4px;
   }
 }
+
+/* Task title inside a Home task row opens the task dialog. Keep it on one line like the old link. */
+.task-title .task-open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.task-line.done .task-title .task-open {
+  color: var(--subtle);
+  text-decoration: line-through;
+}

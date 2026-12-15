@@ -62,6 +62,26 @@ export async function getMyTasks(
   return rows;
 }
 
+// Project members for a set of projects, keyed by project id. Used for the task dialog's assignee list.
+export async function getMembersByProject(projectIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {
+  const byProject = new Map<string, { id: string; name: string }[]>();
+  if (projectIds.length === 0) return byProject;
+  const unique = [...new Set(projectIds)];
+  const { rows } = await pool.query<{ project_id: string; id: string; name: string }>(
+    `select pm.project_id, u.id, u.name
+       from project_members pm join users u on u.id = pm.user_id
+      where pm.project_id = any($1::uuid[])
+      order by u.name`,
+    [unique],
+  );
+  for (const r of rows) {
+    const list = byProject.get(r.project_id) ?? [];
+    list.push({ id: r.id, name: r.name });
+    byProject.set(r.project_id, list);
+  }
+  return byProject;
+}
+
 // Tab counts for the My tasks card.
 export async function getMyTaskCounts(userId: string, weekOnly = false) {
   const { rows } = await pool.query<{ upcoming: number; overdue: number; completed: number }>(

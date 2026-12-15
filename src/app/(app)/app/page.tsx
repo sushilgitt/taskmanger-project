@@ -2,8 +2,16 @@ import Link from "next/link";
 import { Greeting, TodayLabel } from "@/components/HomeGreeting";
 import { ProjectMenu } from "@/components/ProjectMenu";
 import { TaskCheck } from "@/components/TaskCheck";
+import { TaskDialog } from "@/components/TaskDialog";
 import { requireUser } from "@/lib/auth";
-import { getHomeProjects, getHomeStats, getMyTaskCounts, getMyTasks, type TaskFilter } from "@/lib/myTasks";
+import {
+  getHomeProjects,
+  getHomeStats,
+  getMembersByProject,
+  getMyTaskCounts,
+  getMyTasks,
+  type TaskFilter,
+} from "@/lib/myTasks";
 import { getSidebarData } from "@/lib/nav";
 import { getProjectRollup } from "@/lib/projects";
 import { AddWidgetsMenu } from "@/components/AddWidgetsMenu";
@@ -46,6 +54,8 @@ export default async function HomePage({
     readHomeWidgets(),
     getProjectRollup(user.id),
   ]);
+  // Project members for the task dialog's assignee list.
+  const membersByProject = await getMembersByProject(tasks.map((t) => t.project_id));
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const firstProject = projects[0];
@@ -154,9 +164,15 @@ export default async function HomePage({
                     done={t.status === "done"}
                     title={t.title}
                   />
-                  <Link href={`/w/${t.workspace_id}/p/${t.project_id}`} className="task-title" title={STATUS_LABEL[t.status]}>
-                    {t.title}
-                  </Link>
+                  <span className="task-title" title={STATUS_LABEL[t.status]}>
+                    <TaskDialog
+                      workspaceId={t.workspace_id}
+                      projectId={t.project_id}
+                      task={t}
+                      members={membersByProject.get(t.project_id) ?? []}
+                      context={`${t.project_name} · ${t.workspace_name}`}
+                    />
+                  </span>
                   {t.overdue && <span className="overdue-tag">Overdue</span>}
                   <span className="assignee-chip">
                     <span className="chip-dot" aria-hidden="true" />
