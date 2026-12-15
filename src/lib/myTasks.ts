@@ -31,7 +31,15 @@ const FILTER_SQL: Record<TaskFilter, string> = {
   all: "",
 };
 
-export async function getMyTasks(userId: string, filter: TaskFilter, limit: number | null = null): Promise<MyTask[]> {
+// "My week" keeps tasks due within the next 7 days (and tasks with no due date, and overdue ones).
+const WEEK_SQL = "and (t.due_date is null or t.due_date <= current_date + 7)";
+
+export async function getMyTasks(
+  userId: string,
+  filter: TaskFilter,
+  limit: number | null = null,
+  weekOnly = false,
+): Promise<MyTask[]> {
   const { rows } = await pool.query<MyTask>(
     `select t.id, t.title, t.status,
             t.start_date::text as start_date, t.due_date::text as due_date,
@@ -44,6 +52,7 @@ export async function getMyTasks(userId: string, filter: TaskFilter, limit: numb
       where t.assignee_id = $1
         and ${CAN_SEE_PROJECT}
         ${FILTER_SQL[filter]}
+        ${weekOnly ? WEEK_SQL : ""}
       order by (t.status = 'done'), t.due_date nulls last, t.created_at
       limit $2`,
     [userId, limit],
@@ -52,14 +61,15 @@ export async function getMyTasks(userId: string, filter: TaskFilter, limit: numb
 }
 
 // Tab counts for the My tasks card.
-export async function getMyTaskCounts(userId: string) {
+export async function getMyTaskCounts(userId: string, weekOnly = false) {
   const { rows } = await pool.query<{ upcoming: number; overdue: number; completed: number }>(
     `select count(*) filter (where t.status <> 'done' and (t.due_date is null or t.due_date >= current_date))::int as upcoming,
             count(*) filter (where t.status <> 'done' and t.due_date < current_date)::int as overdue,
             count(*) filter (where t.status = 'done')::int as completed
        from tasks t
        join projects p on p.id = t.project_id
-      where t.assignee_id = $1 and ${CAN_SEE_PROJECT}`,
+      where t.assignee_id = $1 and ${CAN_SEE_PROJECT}
+        ${weekOnly ? WEEK_SQL : ""}`,
     [userId],
   );
   return rows[0] ?? { upcoming: 0, overdue: 0, completed: 0 };

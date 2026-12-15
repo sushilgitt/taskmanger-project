@@ -2508,3 +2508,74 @@ body:has(.app-shell) {
   left: auto;
   min-width: 200px;
 }
+
+/* ---------- Home: My week menu, Add widgets menu, extra cards ---------- */
+
+.home-stats .stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: transparent;
+  cursor: pointer;
+  list-style: none;
+}
+
+.home-stats .stat-pill::-webkit-details-marker {
+  display: none;
+}
+
+.home-stats .menu-panel {
+  right: 0;
+  left: auto;
+  min-width: 230px;
+}
+
+.widget-panel {
+  min-width: 260px;
+}
+
+.menu-title {
+  margin: 0.2rem 0.6rem 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.widget-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: 0.92rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.widget-option:hover {
+  background: var(--surface-2);
+}
+
+.widget-option input {
+  width: auto;
+  margin: 0;
+}
+
+.home-extra {
+  margin-top: 1rem;
+}
+
+.portfolio-mini {
+  margin-bottom: 1rem;
+}
+
+.portfolio-mini-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-weight: 600;
+}

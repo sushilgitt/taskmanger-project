@@ -4,7 +4,7 @@
 // Returning { error } lets the form show a message without a redirect.
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pool } from "@/lib/db";
 import { INVITE_DAYS, getWorkspaceRole, hashInviteToken, newInviteToken, safeNext } from "@/lib/invites";
@@ -12,6 +12,7 @@ import { requireUser, syncProfile } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { canAccessProject, canAccessWorkspace, isUuid } from "@/lib/access";
 import { isStatus } from "@/lib/tasks";
+import { HOME_WIDGET_COOKIE, isHomeWidget, readHomeWidgets } from "@/lib/widgets";
 
 type Result = { error?: string; info?: string } | void;
 
@@ -408,4 +409,19 @@ export async function deleteWorkspace(workspaceId: string, input: { confirmName:
 
   await pool.query("delete from workspaces where id = $1", [workspaceId]);
   redirect("/app");
+}
+
+// Shows or hides one of the extra Home cards for the signed-in user.
+export async function setHomeWidget(widgetId: string, enabled: boolean): Promise<void> {
+  await requireUser();
+  if (!isHomeWidget(widgetId)) return;
+  const current = await readHomeWidgets();
+  const next = enabled ? [...new Set([...current, widgetId])] : current.filter((id) => id !== widgetId);
+  (await cookies()).set(HOME_WIDGET_COOKIE, next.join(","), {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+    httpOnly: true,
+  });
+  revalidatePath("/app");
 }

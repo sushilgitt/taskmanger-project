@@ -3,6 +3,9 @@ import { Greeting, TodayLabel } from "@/components/HomeGreeting";
 import { requireUser } from "@/lib/auth";
 import { getHomeProjects, getHomeStats, getMyTaskCounts, getMyTasks, type TaskFilter } from "@/lib/myTasks";
 import { getSidebarData } from "@/lib/nav";
+import { getProjectRollup } from "@/lib/projects";
+import { AddWidgetsMenu } from "@/components/AddWidgetsMenu";
+import { HOME_WIDGETS, readHomeWidgets } from "@/lib/widgets";
 import { dateRange, STATUS_LABEL } from "@/lib/tasks";
 
 const TABS: { key: Exclude<TaskFilter, "all">; label: string }[] = [
@@ -11,18 +14,35 @@ const TABS: { key: Exclude<TaskFilter, "all">; label: string }[] = [
   { key: "completed", label: "Completed" },
 ];
 
-// Home: My tasks and Projects, laid out like the reference design.
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const user = await requireUser();
-  const { tab } = await searchParams;
-  const filter: Exclude<TaskFilter, "all"> = tab === "overdue" || tab === "completed" ? tab : "upcoming";
+// "My week" = tasks due in the next 7 days. "all" = no date limit.
+function homeHref(tab: string, range: "week" | "all"): string {
+  const q = new URLSearchParams();
+  if (tab !== "upcoming") q.set("tab", tab);
+  if (range === "all") q.set("range", "all");
+  const query = q.toString();
+  return query ? `/app?${query}` : "/app";
+}
 
-  const [tasks, counts, projects, stats, { workspaces }] = await Promise.all([
-    getMyTasks(user.id, filter, 10),
-    getMyTaskCounts(user.id),
+// Home: My tasks and Projects, laid out like the reference design.
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; range?: string }>;
+}) {
+  const user = await requireUser();
+  const { tab, range: rangeParam } = await searchParams;
+  const filter: Exclude<TaskFilter, "all"> = tab === "overdue" || tab === "completed" ? tab : "upcoming";
+  const range: "week" | "all" = rangeParam === "all" ? "all" : "week";
+  const weekOnly = range === "week";
+
+  const [tasks, counts, projects, stats, { workspaces }, enabled, rollup] = await Promise.all([
+    getMyTasks(user.id, filter, 10, weekOnly),
+    getMyTaskCounts(user.id, weekOnly),
     getHomeProjects(user.id, 8),
     getHomeStats(user.id),
     getSidebarData(user.id),
+    readHomeWidgets(),
+    getProjectRollup(user.id),
   ]);
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
@@ -42,15 +62,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </h1>
         </div>
         <div className="home-stats">
-          {/* Placeholders from the reference layout. They are not wired up yet. */}
-          <span className="stat-pill" aria-hidden="true">
-            My week <span className="chev">▾</span>
-          </span>
+          <details className="menu">
+            <summary className="stat-pill">
+              {weekOnly ? "My week" : "All tasks"} <span className="chev">▾</span>
+            </summary>
+            <div className="menu-panel" role="menu">
+              <Link href={homeHref(filter, "week")} role="menuitem">
+                {weekOnly ? "✓ " : ""}My week (due in 7 days)
+              </Link>
+              <Link href={homeHref(filter, "all")} role="menuitem">
+                {weekOnly ? "" : "✓ "}All my tasks
+              </Link>
+            </div>
+          </details>
           <span className="stat">✓ {counts.completed} tasks completed</span>
           <span className="stat">👥 {stats.collaborators} collaborators</span>
-          <span className="stat-pill" aria-hidden="true">
-            + Add widgets
-          </span>
+          <AddWidgetsMenu enabled={enabled} options={[...HOME_WIDGETS]} />
         </div>
       </header>
 
@@ -92,7 +119,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             {TABS.map((t) => (
               <Link
                 key={t.key}
-                href={t.key === "upcoming" ? "/app" : `/app?tab=${t.key}`}
+                href={homeHref(t.key, range)}
                 role="tab"
                 aria-selected={filter === t.key}
                 className={`home-tab${filter === t.key ? " active" : ""}`}
@@ -198,6 +225,79 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           )}
         </section>
       </div>
+
+      {enabled.length > 0 && (
+        <div className="home-grid home-extra">
+          {enabled.includes("workspaces") && (
+            <section className="home-card" aria-labelledby="ws-widget-heading">
+              <div className="home-card-head">
+                <div className="home-card-title">
+                  <h2 id="ws-widget-heading">Your workspaces</h2>
+                </div>
+                <Link href="/workspaces" className="more" aria-label="All workspaces">
+                  ⋯
+                </Link>
+              </div>
+              {workspaces.length === 0 ? (
+                <p className="home-empty">No workspaces yet. Create one from the Workspaces page.</p>
+              ) : (
+                <ul className="project-lines">
+                  {workspaces.map((w) => (
+                    <li key={w.id}>
+                      <Link href={`/w/${w.id}`} className="project-line">
+                        <span className="project-glyph" aria-hidden="true">
+                          {w.name.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="project-text">
+                          <strong>{w.name}</strong>
+                          <span className="muted small">{w.role}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {enabled.includes("portfolio") && (
+            <section className="home-card" aria-labelledby="pf-widget-heading">
+              <div className="home-card-head">
+                <div className="home-card-title">
+                  <h2 id="pf-widget-heading">Portfolio progress</h2>
+                </div>
+                <Link href="/portfolios" className="more" aria-label="View portfolios">
+                  ⋯
+                </Link>
+              </div>
+              {rollup.length === 0 ? (
+                <p className="home-empty">No projects yet.</p>
+              ) : (
+                workspaces.map((w) => {
+                  const list = rollup.filter((p) => p.workspace_id === w.id);
+                  if (list.length === 0) return null;
+                  const total = list.reduce((n, p) => n + p.total, 0);
+                  const done = list.reduce((n, p) => n + p.done, 0);
+                  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+                  return (
+                    <div key={w.id} className="portfolio-mini">
+                      <div className="portfolio-mini-head">
+                        <Link href={`/w/${w.id}`}>{w.name}</Link>
+                        <span className="muted small">
+                          {done}/{total} · {pct}%
+                        </span>
+                      </div>
+                      <div className="progress" aria-label={`${pct}% complete`}>
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </section>
+          )}
+        </div>
+      )}
     </main>
   );
 }
