@@ -2482,9 +2482,20 @@ body:has(.app-shell) {
   margin-top: 0;
 }
 
-@media (max-width: 900px) {
+/* Home stays in two columns down to 561px. Only phone-sized screens stack the cards. */
+@media (max-width: 560px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Between 561px and 900px the two Home columns are narrow, so task rows wrap instead of squeezing. */
+@media (min-width: 561px) and (max-width: 900px) {
+  .home-grid .task-line {
+    flex-wrap: wrap;
+  }
+  .home-grid .task-line .task-title {
+    flex: 1 1 60%;
   }
 }
 
