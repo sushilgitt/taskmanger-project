@@ -108,39 +108,25 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
       </header>
 
       <div className="app-body">
+        {/* Rail: each section appears once. Home and My tasks are always here. */}
         <nav className="rail" aria-label="Main">
-          <RailLink href="/app" icon="home" label="Work" active={pathname === "/app"} />
+          <RailLink href="/app" icon="home" label="Home" active={pathname === "/app"} />
           <RailLink href="/my-tasks" icon="check" label="My tasks" active={pathname === "/my-tasks"} />
           {inWorkspace && workspaceId && (
-            <>
-              <RailLink
-                href={`/w/${workspaceId}`}
-                icon="folder"
-                label="Projects"
-                active={inProject(workspaceId)}
-              />
-              <RailLink
-                href={`/w/${workspaceId}/members`}
-                icon="users"
-                label="Members"
-                active={pathname.endsWith("/members")}
-              />
-              <RailLink
-                href={`/w/${workspaceId}/settings`}
-                icon="gear"
-                label="Settings"
-                active={pathname.endsWith("/settings")}
-              />
-            </>
+            <RailLink
+              href={`/w/${workspaceId}`}
+              icon="folder"
+              label="Workspace"
+              active={inProject(workspaceId) || pathname.endsWith("/members") || pathname.endsWith("/settings")}
+            />
           )}
         </nav>
 
+        {/* Sidebar: workspace pages (Projects, Members, Settings) appear only inside a workspace. */}
         <aside className="sidebar" onClick={closeOnLink} aria-label="Sidebar">
-          <p className="side-title">Work</p>
-          <SideLink href="/app" label="Home" active={pathname === "/app"} />
-          <SideLink href="/my-tasks" label="My tasks" active={pathname === "/my-tasks"} />
           {inWorkspace && workspaceId && (
             <>
+              <p className="side-title">This workspace</p>
               <SideLink href={`/w/${workspaceId}`} label="Projects" active={inProject(workspaceId)} />
               <SideLink href={`/w/${workspaceId}/members`} label="Members" active={pathname.endsWith("/members")} />
               <SideLink href={`/w/${workspaceId}/settings`} label="Settings" active={pathname.endsWith("/settings")} />
