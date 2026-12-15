@@ -71,13 +71,15 @@ export type HomeProject = {
   workspace_id: string;
   workspace_name: string;
   open_tasks: number;
+  due_soon: number;
 };
 
 // Projects the user can open, with how many of their tasks are still open.
 export async function getHomeProjects(userId: string, limit = 8): Promise<HomeProject[]> {
   const { rows } = await pool.query<HomeProject>(
     `select p.id, p.name, p.workspace_id, w.name as workspace_name,
-            count(t.id) filter (where t.status <> 'done')::int as open_tasks
+            count(t.id) filter (where t.status <> 'done')::int as open_tasks,
+            count(t.id) filter (where t.status <> 'done' and t.due_date between current_date and current_date + 7)::int as due_soon
        from projects p
        join workspaces w on w.id = p.workspace_id
        left join tasks t on t.project_id = p.id
@@ -88,4 +90,16 @@ export async function getHomeProjects(userId: string, limit = 8): Promise<HomePr
     [userId, limit],
   );
   return rows;
+}
+
+// Numbers shown in the Home stats row.
+export async function getHomeStats(userId: string): Promise<{ collaborators: number }> {
+  const { rows } = await pool.query<{ collaborators: number }>(
+    `select count(distinct pm.user_id)::int as collaborators
+       from project_members pm
+       join projects p on p.id = pm.project_id
+      where pm.user_id <> $1 and ${CAN_SEE_PROJECT}`,
+    [userId],
+  );
+  return { collaborators: rows[0]?.collaborators ?? 0 };
 }

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { CreateWorkspaceForm } from "@/components/TaskForms";
+import { Greeting, TodayLabel } from "@/components/HomeGreeting";
 import { requireUser } from "@/lib/auth";
-import { getHomeProjects, getMyTaskCounts, getMyTasks, type TaskFilter } from "@/lib/myTasks";
+import { getHomeProjects, getHomeStats, getMyTaskCounts, getMyTasks, type TaskFilter } from "@/lib/myTasks";
 import { getSidebarData } from "@/lib/nav";
-import { STATUS_LABEL, timeline } from "@/lib/tasks";
+import { dateRange, STATUS_LABEL } from "@/lib/tasks";
 
 const TABS: { key: Exclude<TaskFilter, "all">; label: string }[] = [
   { key: "upcoming", label: "Upcoming" },
@@ -11,138 +11,160 @@ const TABS: { key: Exclude<TaskFilter, "all">; label: string }[] = [
   { key: "completed", label: "Completed" },
 ];
 
-// Home: a dashboard with the user's tasks and projects, plus their workspaces.
+// Home: My tasks and Projects, laid out like the reference design.
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser();
   const { tab } = await searchParams;
   const filter: Exclude<TaskFilter, "all"> = tab === "overdue" || tab === "completed" ? tab : "upcoming";
 
-  const [tasks, counts, projects, { workspaces }] = await Promise.all([
+  const [tasks, counts, projects, stats, { workspaces }] = await Promise.all([
     getMyTasks(user.id, filter, 10),
     getMyTaskCounts(user.id),
     getHomeProjects(user.id, 8),
+    getHomeStats(user.id),
     getSidebarData(user.id),
   ]);
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
+  const firstProject = projects[0];
+  const createTaskHref = firstProject ? `/w/${firstProject.workspace_id}/p/${firstProject.id}` : "/projects";
+  const createProjectHref = workspaces[0] ? `/w/${workspaces[0].id}#new-project` : "/workspaces#new-workspace";
 
   return (
-    <main className="container">
-      <header className="home-header">
+    <main className="container home">
+      <header className="home-top">
         <div>
-          <h1>Welcome back, {firstName}</h1>
-          <p className="muted">
-            {counts.upcoming} upcoming · {counts.overdue} overdue · {counts.completed} completed
+          <p className="home-date">
+            <TodayLabel />
           </p>
+          <h1 className="home-greeting">
+            <Greeting name={firstName} />
+          </h1>
+        </div>
+        <div className="home-stats">
+          {/* Placeholders from the reference layout. They are not wired up yet. */}
+          <span className="stat-pill" aria-hidden="true">
+            My week <span className="chev">▾</span>
+          </span>
+          <span className="stat">✓ {counts.completed} tasks completed</span>
+          <span className="stat">👥 {stats.collaborators} collaborators</span>
+          <span className="stat-pill" aria-hidden="true">
+            + Add widgets
+          </span>
         </div>
       </header>
 
-      <div className="dash-grid">
-        <section className="card dash-card" aria-labelledby="my-tasks-heading">
-          <div className="dash-head">
-            <h2 id="my-tasks-heading">My tasks</h2>
-            <Link href="/my-tasks" className="small">View all</Link>
+      <div className="home-grid">
+        <section className="home-card" aria-labelledby="my-tasks-heading">
+          <div className="home-card-head">
+            <div className="home-card-title">
+              <span className="user-chip" aria-hidden="true">
+                {firstName.charAt(0).toUpperCase()}
+              </span>
+              <h2 id="my-tasks-heading">My tasks</h2>
+              <span className="lock" aria-hidden="true">🔒</span>
+            </div>
+            <Link href="/my-tasks" className="more" aria-label="View all my tasks">
+              ⋯
+            </Link>
           </div>
 
-          <div className="dash-tabs" role="tablist">
+          <div className="home-tabs" role="tablist">
             {TABS.map((t) => (
               <Link
                 key={t.key}
                 href={t.key === "upcoming" ? "/app" : `/app?tab=${t.key}`}
                 role="tab"
                 aria-selected={filter === t.key}
-                className={`dash-tab${filter === t.key ? " active" : ""}${t.key === "overdue" && counts.overdue > 0 ? " warn" : ""}`}
+                className={`home-tab${filter === t.key ? " active" : ""}`}
               >
-                {t.label} <span className="dash-count">{counts[t.key]}</span>
+                {t.label}
               </Link>
             ))}
           </div>
 
+          <Link href={createTaskHref} className="create-line">
+            <span className="plus" aria-hidden="true">+</span> Create task
+          </Link>
+
           {tasks.length === 0 ? (
-            <p className="muted dash-empty">
+            <p className="home-empty">
               {filter === "overdue"
-                ? "Nothing is overdue. Nice."
+                ? "Nothing is overdue."
                 : filter === "completed"
                   ? "No completed tasks yet."
-                  : "No upcoming tasks. Tasks assigned to you will show up here."}
+                  : "No upcoming tasks. Tasks assigned to you will show here."}
             </p>
           ) : (
-            <ul className="dash-list">
+            <ul className="task-lines">
               {tasks.map((t) => (
-                <li key={t.id} className={`dash-row${t.status === "done" ? " done" : ""}`}>
-                  <span className={`dot status-${t.status}`} aria-hidden="true" />
-                  <span className="dash-main">
-                    <strong>{t.title}</strong>
-                    <span className="muted small">
-                      <Link href={`/w/${t.workspace_id}/p/${t.project_id}`}>{t.project_name}</Link>
-                      {" · "}
-                      {STATUS_LABEL[t.status]}
-                    </span>
+                <li key={t.id} className={`task-line${t.status === "done" ? " done" : ""}`}>
+                  <svg className="check-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    {t.status === "done" && <path d="M8 12l3 3 5-6" strokeLinecap="round" strokeLinejoin="round" />}
+                  </svg>
+                  <Link href={`/w/${t.workspace_id}/p/${t.project_id}`} className="task-title" title={STATUS_LABEL[t.status]}>
+                    {t.title}
+                  </Link>
+                  {t.overdue && <span className="overdue-tag">Overdue</span>}
+                  <span className="assignee-chip">
+                    <span className="chip-dot" aria-hidden="true" />
+                    {user.name}
                   </span>
-                  <span className="dash-when">
-                    {t.overdue && <span className="overdue-tag">Overdue</span>}
-                    <span className="muted small">{timeline(t)}</span>
-                  </span>
+                  <span className="task-dates">{dateRange(t)}</span>
                 </li>
               ))}
             </ul>
           )}
         </section>
 
-        <section className="card dash-card" aria-labelledby="projects-heading">
-          <div className="dash-head">
-            <h2 id="projects-heading">Projects</h2>
-            {workspaces[0] && (
-              <Link href={`/w/${workspaces[0].id}#new-project`} className="small">
-                + Create project
-              </Link>
-            )}
+        <section className="home-card" aria-labelledby="projects-heading">
+          <div className="home-card-head">
+            <div className="home-card-title">
+              <h2 id="projects-heading">Projects</h2>
+              <span className="recents" aria-hidden="true">
+                Recents <span className="chev">▾</span>
+              </span>
+            </div>
+            <Link href="/projects" className="more" aria-label="View all projects">
+              ⋯
+            </Link>
           </div>
 
+          <Link href={createProjectHref} className="create-project">
+            <span className="create-project-box" aria-hidden="true">+</span>
+            <span>Create project</span>
+          </Link>
+
           {projects.length === 0 ? (
-            <p className="muted dash-empty">
-              {workspaces.length === 0
-                ? "Create a workspace below, then add your first project."
-                : "No projects yet. Create one to get started."}
-            </p>
+            <p className="home-empty">No projects yet. Create one to get started.</p>
           ) : (
-            <ul className="dash-list">
+            <ul className="project-lines">
               {projects.map((p) => (
-                <li key={p.id} className="dash-row">
-                  <span className="project-icon" aria-hidden="true">
-                    {p.name.trim().charAt(0).toUpperCase() || "P"}
-                  </span>
-                  <span className="dash-main">
-                    <Link href={`/w/${p.workspace_id}/p/${p.id}`} className="dash-project-name">
-                      {p.name}
-                    </Link>
-                    <span className="muted small">{p.workspace_name}</span>
-                  </span>
-                  <span className="muted small dash-when">
-                    {p.open_tasks} open {p.open_tasks === 1 ? "task" : "tasks"}
-                  </span>
+                <li key={p.id}>
+                  <Link href={`/w/${p.workspace_id}/p/${p.id}`} className="project-line">
+                    <span className="project-glyph" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <path d="M9 6h11M9 12h11M9 18h11" />
+                        <circle cx="4.5" cy="6" r="1" />
+                        <circle cx="4.5" cy="12" r="1" />
+                        <circle cx="4.5" cy="18" r="1" />
+                      </svg>
+                    </span>
+                    <span className="project-text">
+                      <strong>{p.name}</strong>
+                      <span className="muted small">
+                        {p.due_soon > 0
+                          ? `${p.due_soon} ${p.due_soon === 1 ? "task" : "tasks"} due soon`
+                          : `${p.open_tasks} open ${p.open_tasks === 1 ? "task" : "tasks"}`}
+                      </span>
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
         </section>
-      </div>
-
-      <section className="card dash-workspaces" aria-labelledby="workspaces-heading">
-        <h2 id="workspaces-heading">Your workspaces</h2>
-        {workspaces.length === 0 && <p className="muted">No workspaces yet. Create your first one below.</p>}
-        <div className="grid">
-          {workspaces.map((w) => (
-            <Link key={w.id} href={`/w/${w.id}`} className="card link-card">
-              <strong>{w.name}</strong>
-              <span className="muted">{w.role}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <div id="new-workspace">
-        <CreateWorkspaceForm />
       </div>
     </main>
   );

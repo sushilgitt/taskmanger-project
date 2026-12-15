@@ -30,7 +30,7 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
   // "New project" goes to the current workspace, or the first one, where the form lives.
   const newProjectHref = workspaces[0]
     ? `/w/${inWorkspace && workspaceId ? workspaceId : workspaces[0].id}#new-project`
-    : "/app#new-workspace";
+    : "/workspaces#new-workspace";
 
   const inProject = (wsId: string, projectId?: string) =>
     projectId
@@ -77,7 +77,7 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
               <Icon name="plus" /> Create
             </summary>
             <div className="menu-panel" role="menu">
-              <Link href="/app#new-workspace" role="menuitem">
+              <Link href="/workspaces#new-workspace" role="menuitem">
                 New workspace
               </Link>
               <Link href={newProjectHref} role="menuitem">
@@ -154,7 +154,12 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
             </>
           )}
 
-          <p className="side-title">Workspaces</p>
+          <div className="side-section-head">
+            <span>Workspaces</span>
+            <Link href="/workspaces" aria-label="All workspaces">
+              +
+            </Link>
+          </div>
           {shownWorkspaces.length === 0 && <p className="side-empty">No workspaces found.</p>}
           {shownWorkspaces.map((w) => (
             <SideLink
