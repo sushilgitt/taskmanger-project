@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Greeting, TodayLabel } from "@/components/HomeGreeting";
+import { TaskCheck } from "@/components/TaskCheck";
 import { requireUser } from "@/lib/auth";
 import { getHomeProjects, getHomeStats, getMyTaskCounts, getMyTasks, type TaskFilter } from "@/lib/myTasks";
 import { getSidebarData } from "@/lib/nav";
@@ -145,10 +146,13 @@ export default async function HomePage({
             <ul className="task-lines">
               {tasks.map((t) => (
                 <li key={t.id} className={`task-line${t.status === "done" ? " done" : ""}`}>
-                  <svg className="check-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    {t.status === "done" && <path d="M8 12l3 3 5-6" strokeLinecap="round" strokeLinejoin="round" />}
-                  </svg>
+                  <TaskCheck
+                    workspaceId={t.workspace_id}
+                    projectId={t.project_id}
+                    taskId={t.id}
+                    done={t.status === "done"}
+                    title={t.title}
+                  />
                   <Link href={`/w/${t.workspace_id}/p/${t.project_id}`} className="task-title" title={STATUS_LABEL[t.status]}>
                     {t.title}
                   </Link>

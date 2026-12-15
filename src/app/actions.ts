@@ -237,6 +237,8 @@ export async function updateTaskStatus(
     [status, taskId, projectId],
   );
   revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+  revalidatePath("/app");
+  revalidatePath("/my-tasks");
 }
 
 export async function deleteTask(

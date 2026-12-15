@@ -2579,3 +2579,49 @@ body:has(.app-shell) {
   gap: 0.6rem;
   font-weight: 600;
 }
+
+/* ---------- Task completion toggle ---------- */
+
+.check-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.check-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.check-btn:hover {
+  color: var(--ink);
+  background: transparent;
+}
+
+.check-btn.is-done {
+  color: #5fb878;
+}
+
+.check-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.title-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.task-line .check-btn {
+  width: 22px;
+  height: 22px;
+}

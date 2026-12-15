@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TaskCheck } from "@/components/TaskCheck";
 import { requireUser } from "@/lib/auth";
 import { getMyTasks } from "@/lib/myTasks";
 import { STATUS_LABEL, timeline } from "@/lib/tasks";
@@ -33,7 +34,16 @@ export default async function MyTasksPage() {
               {tasks.map((t) => (
                 <tr key={t.id} className={t.status === "done" ? "done" : undefined}>
                   <td>
-                    <strong>{t.title}</strong>
+                    <span className="title-cell">
+                      <TaskCheck
+                        workspaceId={t.workspace_id}
+                        projectId={t.project_id}
+                        taskId={t.id}
+                        done={t.status === "done"}
+                        title={t.title}
+                      />
+                      <strong>{t.title}</strong>
+                    </span>
                     {t.overdue && <span className="overdue-tag">Overdue</span>}
                   </td>
                   <td>
