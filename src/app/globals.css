@@ -1347,3 +1347,15 @@ tr.done td:first-child strong {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* My tasks: flag tasks past their due date that are not done. */
+.overdue-tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #b42318;
+  background: #fef3f2;
+}

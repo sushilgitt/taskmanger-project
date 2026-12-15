@@ -12,6 +12,7 @@ export function AppNav({ userName }: Props) {
   const workspaceMatch = pathname.match(/^\/w\/([0-9a-f-]{36})/i);
   const workspaceId = workspaceMatch?.[1];
   const onWorkspaces = pathname === "/app";
+  const onMyTasks = pathname === "/my-tasks";
 
   return (
     <header className="topbar">
@@ -22,6 +23,13 @@ export function AppNav({ userName }: Props) {
         <nav className="nav-links" aria-label="Main">
           <Link href="/app" className={`nav-link${onWorkspaces ? " active" : ""}`} aria-current={onWorkspaces ? "page" : undefined}>
             Workspaces
+          </Link>
+          <Link
+            href="/my-tasks"
+            className={`nav-link${onMyTasks ? " active" : ""}`}
+            aria-current={onMyTasks ? "page" : undefined}
+          >
+            My tasks
           </Link>
           {workspaceId && (
             <Link
