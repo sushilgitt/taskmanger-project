@@ -241,6 +241,52 @@ export async function updateTaskStatus(
   revalidatePath("/my-tasks");
 }
 
+// Saves every editable field of a task from the task dialog.
+export async function updateTask(
+  workspaceId: string,
+  projectId: string,
+  input: {
+    taskId: string;
+    title: string;
+    description?: string;
+    status: string;
+    assigneeId?: string;
+    startDate?: string;
+    dueDate?: string;
+  },
+): Promise<Result> {
+  const user = await requireUser();
+  if (!(await canAccessProject(projectId, workspaceId, user.id))) return { error: "Not allowed." };
+
+  const taskId = clean(input.taskId, 64);
+  if (!isUuid(taskId)) return { error: "Task not found." };
+
+  const title = clean(input.title, 200);
+  if (!title) return { error: "Enter a task title." };
+  const status = clean(input.status, 20);
+  if (!isStatus(status)) return { error: "Invalid status." };
+  const description = clean(input.description, 2000);
+  const startDate = dateOrNull(clean(input.startDate, 10));
+  const dueDate = dateOrNull(clean(input.dueDate, 10));
+  if (startDate && dueDate && startDate > dueDate) return { error: "The start date must be on or before the due date." };
+
+  const assigneeId = await validAssignee(projectId, input.assigneeId);
+  if (assigneeId === false) return { error: "Assign someone who is on this project." };
+
+  const { rowCount } = await pool.query(
+    `update tasks
+        set title = $1, description = $2, status = $3, start_date = $4, due_date = $5,
+            assignee_id = $6, updated_at = now()
+      where id = $7 and project_id = $8`,
+    [title, description, status, startDate, dueDate, assigneeId, taskId, projectId],
+  );
+  if (!rowCount) return { error: "Task not found." };
+
+  revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+  revalidatePath("/app");
+  revalidatePath("/my-tasks");
+}
+
 export async function deleteTask(
   workspaceId: string,
   projectId: string,
@@ -254,6 +300,8 @@ export async function deleteTask(
 
   await pool.query("delete from tasks where id = $1 and project_id = $2", [taskId, projectId]);
   revalidatePath(`/w/${workspaceId}/p/${projectId}`);
+  revalidatePath("/app");
+  revalidatePath("/my-tasks");
 }
 
 // ---------- Members and invites ----------

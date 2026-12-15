@@ -4,6 +4,7 @@ import { InviteForm } from "@/components/MemberForms";
 import { AddProjectMemberForm, RemoveProjectMemberButton } from "@/components/ProjectForms";
 import { DeleteProjectForm, RenameProjectForm } from "@/components/ProjectSettingsForms";
 import { AssigneeForm, CreateTaskForm, DeleteTaskButton, StatusForm, type Member } from "@/components/TaskForms";
+import { TaskDialog } from "@/components/TaskDialog";
 import { getAccessibleProject } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
@@ -155,7 +156,7 @@ function ListView({
           {tasks.map((t) => (
             <tr key={t.id} className={t.status === "done" ? "done" : undefined}>
               <td>
-                <strong>{t.title}</strong>
+                <TaskDialog workspaceId={workspaceId} projectId={projectId} task={t} members={members} />
                 {t.description && <div className="muted small">{t.description}</div>}
               </td>
               <td>
@@ -204,7 +205,7 @@ function BoardView({
             </h2>
             {column.map((t) => (
               <article key={t.id} className="card task-card">
-                <strong>{t.title}</strong>
+                <TaskDialog workspaceId={workspaceId} projectId={projectId} task={t} members={members} />
                 {t.description && <p className="muted small">{t.description}</p>}
                 <p className="muted small">{t.assignee_name ? `Assigned to ${t.assignee_name}` : "Unassigned"}</p>
                 <p className="muted small">{timeline(t)}</p>

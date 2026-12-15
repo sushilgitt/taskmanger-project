@@ -4,6 +4,8 @@ import type { Status } from "./tasks";
 export type MyTask = {
   id: string;
   title: string;
+  description: string;
+  assignee_id: string | null;
   status: Status;
   start_date: string | null;
   due_date: string | null;
@@ -41,7 +43,7 @@ export async function getMyTasks(
   weekOnly = false,
 ): Promise<MyTask[]> {
   const { rows } = await pool.query<MyTask>(
-    `select t.id, t.title, t.status,
+    `select t.id, t.title, t.description, t.assignee_id, t.status,
             t.start_date::text as start_date, t.due_date::text as due_date,
             (t.due_date < current_date and t.status <> 'done') as overdue,
             p.id as project_id, p.name as project_name,

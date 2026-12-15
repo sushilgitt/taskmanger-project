@@ -2667,3 +2667,147 @@ body:has(.app-shell) {
 .project-settings {
   margin-top: 1rem;
 }
+
+/* ---------- Task details dialog ---------- */
+.task-open {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  min-height: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.task-open:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.task-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  overflow: auto;
+}
+.task-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+.task-dialog-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 24px 20px;
+}
+.task-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.task-dialog-head .muted {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-complete {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--fg);
+  box-shadow: none;
+}
+.task-complete:hover {
+  background: var(--surface-2);
+}
+.task-complete.is-done {
+  border-color: var(--green-strong);
+  color: var(--green-strong);
+}
+.task-dialog-head .task-dialog-close {
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 24px;
+  line-height: 1;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.task-dialog .task-dialog-title {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 22px;
+  font-weight: 600;
+  padding: 6px 8px;
+}
+.task-dialog .task-dialog-title:hover,
+.task-dialog .task-dialog-title:focus {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+.task-fields {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.task-fields > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.task-fields dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.task-fields dd {
+  margin: 0;
+}
+.task-dialog input,
+.task-dialog select,
+.task-dialog textarea {
+  background: var(--surface-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+}
+.task-fields select,
+.task-fields input {
+  width: 100%;
+  max-width: 300px;
+}
+.task-desc-label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.task-desc-label textarea {
+  width: 100%;
+  resize: vertical;
+}
+.task-dialog-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 560px) {
+  .task-fields > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
