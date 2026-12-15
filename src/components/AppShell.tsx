@@ -22,12 +22,16 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
 
   const workspaceId = pathname.match(/^\/w\/([0-9a-f-]{36})/i)?.[1];
   const inWorkspace = workspaceId !== undefined && workspaces.some((w) => w.id === workspaceId);
-  const wsProjects = inWorkspace ? projects.filter((p) => p.workspace_id === workspaceId) : [];
   const query = search.trim().toLowerCase();
-  const shownProjects = query ? wsProjects.filter((p) => p.name.toLowerCase().includes(query)) : wsProjects;
-  const shownWorkspaces = query ? workspaces.filter((w) => w.name.toLowerCase().includes(query)) : workspaces;
+  const matches = (name: string) => !query || name.toLowerCase().includes(query);
+  const shownProjects = projects.filter((p) => matches(p.name) || matches(p.workspace_name));
+  const shownWorkspaces = workspaces.filter((w) => matches(w.name));
 
-  const is = (href: string) => (pathname === href ? " active" : "");
+  // "New project" goes to the current workspace, or the first one, where the form lives.
+  const newProjectHref = workspaces[0]
+    ? `/w/${inWorkspace && workspaceId ? workspaceId : workspaces[0].id}#new-project`
+    : "/app#new-workspace";
+
   const inProject = (wsId: string, projectId?: string) =>
     projectId
       ? pathname === `/w/${wsId}/p/${projectId}`
@@ -76,15 +80,13 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
               <Link href="/app#new-workspace" role="menuitem">
                 New workspace
               </Link>
+              <Link href={newProjectHref} role="menuitem">
+                New project
+              </Link>
               {inWorkspace && (
-                <>
-                  <Link href={`/w/${workspaceId}#new-project`} role="menuitem">
-                    New project
-                  </Link>
-                  <Link href={`/w/${workspaceId}/members#invite`} role="menuitem">
-                    Invite teammate
-                  </Link>
-                </>
+                <Link href={`/w/${workspaceId}/members#invite`} role="menuitem">
+                  Invite teammate
+                </Link>
               )}
               <Link href="/my-tasks" role="menuitem">
                 View my tasks
@@ -108,7 +110,7 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
       </header>
 
       <div className="app-body">
-        {/* Rail: each section appears once. Home and My tasks are always here. */}
+        {/* Rail: each section appears once. */}
         <nav className="rail" aria-label="Main">
           <RailLink href="/app" icon="home" label="Home" active={pathname === "/app"} />
           <RailLink href="/my-tasks" icon="check" label="My tasks" active={pathname === "/my-tasks"} />
@@ -122,29 +124,33 @@ export function AppShell({ userName, userEmail, workspaces, projects, children }
           )}
         </nav>
 
-        {/* Sidebar: workspace pages (Projects, Members, Settings) appear only inside a workspace. */}
         <aside className="sidebar" onClick={closeOnLink} aria-label="Sidebar">
-          {inWorkspace && workspaceId && (
-            <>
-              <p className="side-title">This workspace</p>
-              <SideLink href={`/w/${workspaceId}`} label="Projects" active={inProject(workspaceId)} />
-              <SideLink href={`/w/${workspaceId}/members`} label="Members" active={pathname.endsWith("/members")} />
-              <SideLink href={`/w/${workspaceId}/settings`} label="Settings" active={pathname.endsWith("/settings")} />
-            </>
-          )}
+          <SideLink href="/app" label="Home" active={pathname === "/app"} />
+          <SideLink href="/my-tasks" label="My tasks" active={pathname === "/my-tasks"} />
+          <SideLink href="/projects" label="Projects" active={pathname === "/projects"} />
+          <SideLink href="/portfolios" label="Portfolios" active={pathname === "/portfolios"} />
+
+          <div className="side-section-head">
+            <span>Work</span>
+            <Link href={newProjectHref} aria-label="New project">
+              +
+            </Link>
+          </div>
+          {shownProjects.length === 0 && <p className="side-empty">No projects yet.</p>}
+          {shownProjects.map((p) => (
+            <SideLink
+              key={p.id}
+              href={`/w/${p.workspace_id}/p/${p.id}`}
+              label={p.name}
+              active={inProject(p.workspace_id, p.id)}
+            />
+          ))}
 
           {inWorkspace && workspaceId && (
             <>
-              <p className="side-title">Projects</p>
-              {shownProjects.length === 0 && <p className="side-empty">No projects found.</p>}
-              {shownProjects.map((p) => (
-                <SideLink
-                  key={p.id}
-                  href={`/w/${workspaceId}/p/${p.id}`}
-                  label={p.name}
-                  active={inProject(workspaceId, p.id)}
-                />
-              ))}
+              <p className="side-title">This workspace</p>
+              <SideLink href={`/w/${workspaceId}/members`} label="Members" active={pathname.endsWith("/members")} />
+              <SideLink href={`/w/${workspaceId}/settings`} label="Settings" active={pathname.endsWith("/settings")} />
             </>
           )}
 

@@ -2105,3 +2105,68 @@ body:has(.app-shell) {
 .app-shell .overdue-tag {
   margin-left: 0.5rem;
 }
+
+/* ---------- Projects, Portfolios and sidebar section heads ---------- */
+
+.group-card .dash-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.progress {
+  height: 8px;
+  margin: 0.6rem 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green-strong);
+}
+
+.small-progress {
+  height: 6px;
+  margin: 0;
+  flex: 0 0 160px;
+}
+
+.portfolio-row {
+  gap: 1rem;
+}
+
+.portfolio-row .dash-project-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.side-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.1rem 0.5rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.side-section-head a {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.side-section-head a:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}

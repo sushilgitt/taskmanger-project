@@ -17,7 +17,7 @@ export type MyTask = {
 export type TaskFilter = "upcoming" | "overdue" | "completed" | "all";
 
 // Only tasks in projects the user can still open (owner of the workspace, or a project member).
-const CAN_SEE_PROJECT = `(
+export const CAN_SEE_PROJECT = `(
   exists (select 1 from workspace_members m
            where m.workspace_id = p.workspace_id and m.user_id = $1 and m.role = 'owner')
   or exists (select 1 from project_members pm
