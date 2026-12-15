@@ -1854,3 +1854,254 @@ tr.done td:first-child strong {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Dark theme for the logged-in app ----------
+   Scoped to .app-shell, so the landing page and the login pages stay light. */
+
+:root:has(.app-shell),
+body:has(.app-shell) {
+  background: #1d1e22;
+}
+
+.app-shell {
+  --bg: #1d1e22;
+  --surface: #2a2b31;
+  --surface-2: #24252a;
+  --fg: #eceef2;
+  --muted: #9ea3ad;
+  --subtle: #7b808b;
+  --border: #3a3c43;
+  --border-strong: #4b4e57;
+  --ink: #5b9dff;
+  --ink-soft: #dfe6f5;
+  --green: #5b9dff;
+  --green-strong: #3f86f0;
+  --green-soft: rgba(91, 157, 255, 0.16);
+  --green-ink: #9dc6ff;
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.app-shell .topbar {
+  background: var(--surface);
+  border-bottom-color: var(--border);
+}
+
+.app-shell .brand {
+  color: var(--fg);
+}
+
+.app-shell .brand::after {
+  background: var(--green);
+}
+
+.app-shell .icon-btn {
+  color: var(--ink-soft);
+}
+
+.app-shell .icon-btn:hover {
+  background: var(--surface-2);
+}
+
+.app-shell .top-search {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.app-shell .top-search::placeholder {
+  color: var(--subtle);
+}
+
+.app-shell .top-search:focus {
+  background: var(--bg);
+  border-color: var(--green);
+}
+
+/* Primary buttons use the blue accent. Ghost buttons become outlines. */
+.app-shell button:not(.ghost):not(.icon-btn):not(.danger-button):not(.avatar-btn) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.app-shell button:not(.ghost):not(.icon-btn):not(.danger-button):not(.avatar-btn):hover:not(:disabled) {
+  background: var(--green-strong);
+  border-color: var(--green-strong);
+  color: #ffffff;
+}
+
+.app-shell button.ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.app-shell button.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--fg);
+  border-color: var(--subtle);
+}
+
+.app-shell .create-btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--fg);
+}
+
+.app-shell .create-btn:hover {
+  background: var(--surface);
+}
+
+.app-shell .create-btn .icon {
+  color: #f25f5c;
+}
+
+.app-shell .avatar {
+  background: #5fb878;
+  color: #0b1a10;
+}
+
+.app-shell input,
+.app-shell select,
+.app-shell textarea {
+  background: var(--surface-2);
+  color: var(--fg);
+  border-color: var(--border-strong);
+}
+
+.app-shell input::placeholder,
+.app-shell textarea::placeholder {
+  color: var(--subtle);
+}
+
+.app-shell input[type="date"] {
+  color-scheme: dark;
+}
+
+.app-shell .rail {
+  background: #17181c;
+  border-right-color: var(--border);
+}
+
+.app-shell .rail-link:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.app-shell .rail-link.active {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.app-shell .sidebar {
+  background: #222328;
+  border-right-color: var(--border);
+}
+
+.app-shell .side-link {
+  color: var(--ink-soft);
+}
+
+.app-shell .side-link:hover {
+  background: var(--surface);
+}
+
+.app-shell .side-link.active {
+  background: rgba(91, 157, 255, 0.2);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.app-shell .menu-panel {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.app-shell .menu-panel a {
+  color: var(--fg);
+}
+
+.app-shell .menu-panel a:hover {
+  background: var(--surface-2);
+}
+
+.app-shell .tab.active {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.app-shell th {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.app-shell .column {
+  background: var(--surface-2);
+}
+
+.app-shell .column h2 .muted {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.app-shell .dash-tab.active {
+  color: #ffffff;
+  border-bottom-color: var(--ink);
+}
+
+.app-shell .dash-tab.active {
+  background: rgba(91, 157, 255, 0.22);
+  border-radius: 8px 8px 0 0;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+}
+
+.app-shell .dash-tab.warn .dash-count,
+.app-shell .overdue-tag {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.app-shell .dash-count {
+  background: var(--surface-2);
+}
+
+.app-shell .dot {
+  background: transparent;
+}
+
+.app-shell .notice {
+  background: rgba(91, 157, 255, 0.12);
+  border-color: rgba(91, 157, 255, 0.35);
+  color: var(--fg);
+}
+
+.app-shell .danger-card {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.app-shell .skeleton {
+  background: linear-gradient(90deg, #2c2e34 25%, #36383f 37%, #2c2e34 63%);
+  background-size: 400% 100%;
+}
+
+.app-shell .project-icon {
+  background: rgba(91, 157, 255, 0.18);
+  color: #9dc6ff;
+}
+
+.app-shell code {
+  background: rgba(91, 157, 255, 0.16);
+  color: #9dc6ff;
+}
+
+.app-shell .overdue-tag {
+  margin-left: 0.5rem;
+}
