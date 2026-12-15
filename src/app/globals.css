@@ -2487,3 +2487,24 @@ body:has(.app-shell) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Three-dot menus on the Home cards. */
+.card-menu {
+  position: relative;
+}
+
+.card-menu > summary.more {
+  display: inline-block;
+  cursor: pointer;
+  list-style: none;
+}
+
+.card-menu > summary.more::-webkit-details-marker {
+  display: none;
+}
+
+.card-menu .menu-panel {
+  right: 0;
+  left: auto;
+  min-width: 200px;
+}

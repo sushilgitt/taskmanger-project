@@ -64,9 +64,28 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <h2 id="my-tasks-heading">My tasks</h2>
               <span className="lock" aria-hidden="true">🔒</span>
             </div>
-            <Link href="/my-tasks" className="more" aria-label="View all my tasks">
-              ⋯
-            </Link>
+            <details className="menu card-menu">
+              <summary className="more" aria-label="My tasks options">
+                ⋯
+              </summary>
+              <div className="menu-panel" role="menu">
+                <Link href="/my-tasks" role="menuitem">
+                  View all my tasks
+                </Link>
+                <Link href="/app" role="menuitem">
+                  Show upcoming
+                </Link>
+                <Link href="/app?tab=overdue" role="menuitem">
+                  Show overdue
+                </Link>
+                <Link href="/app?tab=completed" role="menuitem">
+                  Show completed
+                </Link>
+                <Link href={createTaskHref} role="menuitem">
+                  Create task
+                </Link>
+              </div>
+            </details>
           </div>
 
           <div className="home-tabs" role="tablist">
@@ -126,9 +145,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 Recents <span className="chev">▾</span>
               </span>
             </div>
-            <Link href="/projects" className="more" aria-label="View all projects">
-              ⋯
-            </Link>
+            <details className="menu card-menu">
+              <summary className="more" aria-label="Projects options">
+                ⋯
+              </summary>
+              <div className="menu-panel" role="menu">
+                <Link href="/projects" role="menuitem">
+                  View all projects
+                </Link>
+                <Link href={createProjectHref} role="menuitem">
+                  Create project
+                </Link>
+                <Link href="/portfolios" role="menuitem">
+                  View portfolios
+                </Link>
+              </div>
+            </details>
           </div>
 
           <Link href={createProjectHref} className="create-project">
