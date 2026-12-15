@@ -21,3 +21,10 @@ export type Task = {
   assignee_id: string | null;
   assignee_name: string | null;
 };
+
+export function timeline(t: { start_date: string | null; due_date: string | null }): string {
+  if (t.start_date && t.due_date) return `${t.start_date} → ${t.due_date}`;
+  if (t.due_date) return `Due ${t.due_date}`;
+  if (t.start_date) return `Starts ${t.start_date}`;
+  return "—";
+}

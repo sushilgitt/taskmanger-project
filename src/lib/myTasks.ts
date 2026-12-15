@@ -1,0 +1,91 @@
+import { pool } from "./db";
+import type { Status } from "./tasks";
+
+export type MyTask = {
+  id: string;
+  title: string;
+  status: Status;
+  start_date: string | null;
+  due_date: string | null;
+  overdue: boolean;
+  project_id: string;
+  project_name: string;
+  workspace_id: string;
+  workspace_name: string;
+};
+
+export type TaskFilter = "upcoming" | "overdue" | "completed" | "all";
+
+// Only tasks in projects the user can still open (owner of the workspace, or a project member).
+const CAN_SEE_PROJECT = `(
+  exists (select 1 from workspace_members m
+           where m.workspace_id = p.workspace_id and m.user_id = $1 and m.role = 'owner')
+  or exists (select 1 from project_members pm
+              where pm.project_id = p.id and pm.user_id = $1)
+)`;
+
+const FILTER_SQL: Record<TaskFilter, string> = {
+  upcoming: "and t.status <> 'done' and (t.due_date is null or t.due_date >= current_date)",
+  overdue: "and t.status <> 'done' and t.due_date < current_date",
+  completed: "and t.status = 'done'",
+  all: "",
+};
+
+export async function getMyTasks(userId: string, filter: TaskFilter, limit: number | null = null): Promise<MyTask[]> {
+  const { rows } = await pool.query<MyTask>(
+    `select t.id, t.title, t.status,
+            t.start_date::text as start_date, t.due_date::text as due_date,
+            (t.due_date < current_date and t.status <> 'done') as overdue,
+            p.id as project_id, p.name as project_name,
+            w.id as workspace_id, w.name as workspace_name
+       from tasks t
+       join projects p on p.id = t.project_id
+       join workspaces w on w.id = p.workspace_id
+      where t.assignee_id = $1
+        and ${CAN_SEE_PROJECT}
+        ${FILTER_SQL[filter]}
+      order by (t.status = 'done'), t.due_date nulls last, t.created_at
+      limit $2`,
+    [userId, limit],
+  );
+  return rows;
+}
+
+// Tab counts for the My tasks card.
+export async function getMyTaskCounts(userId: string) {
+  const { rows } = await pool.query<{ upcoming: number; overdue: number; completed: number }>(
+    `select count(*) filter (where t.status <> 'done' and (t.due_date is null or t.due_date >= current_date))::int as upcoming,
+            count(*) filter (where t.status <> 'done' and t.due_date < current_date)::int as overdue,
+            count(*) filter (where t.status = 'done')::int as completed
+       from tasks t
+       join projects p on p.id = t.project_id
+      where t.assignee_id = $1 and ${CAN_SEE_PROJECT}`,
+    [userId],
+  );
+  return rows[0] ?? { upcoming: 0, overdue: 0, completed: 0 };
+}
+
+export type HomeProject = {
+  id: string;
+  name: string;
+  workspace_id: string;
+  workspace_name: string;
+  open_tasks: number;
+};
+
+// Projects the user can open, with how many of their tasks are still open.
+export async function getHomeProjects(userId: string, limit = 8): Promise<HomeProject[]> {
+  const { rows } = await pool.query<HomeProject>(
+    `select p.id, p.name, p.workspace_id, w.name as workspace_name,
+            count(t.id) filter (where t.status <> 'done')::int as open_tasks
+       from projects p
+       join workspaces w on w.id = p.workspace_id
+       left join tasks t on t.project_id = p.id
+      where ${CAN_SEE_PROJECT}
+      group by p.id, w.name
+      order by p.created_at desc
+      limit $2`,
+    [userId, limit],
+  );
+  return rows;
+}
