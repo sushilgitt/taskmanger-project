@@ -29,7 +29,9 @@ export default async function WorkspacesPage() {
         ))}
       </div>
 
-      <CreateWorkspaceForm />
+      <div id="new-workspace">
+        <CreateWorkspaceForm />
+      </div>
     </main>
   );
 }

@@ -45,7 +45,11 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
       <h1>Members</h1>
       <p className="muted">{members.length} in {workspace.name}</p>
 
-      {isOwner && <InviteForm workspaceId={workspaceId} />}
+      {isOwner && (
+        <div id="invite">
+          <InviteForm workspaceId={workspaceId} />
+        </div>
+      )}
 
       <div className="card table-wrap">
         <table>

@@ -61,7 +61,9 @@ export default async function WorkspacePage({
         ))}
       </div>
 
-      <CreateProjectForm workspaceId={workspaceId} />
+      <div id="new-project">
+        <CreateProjectForm workspaceId={workspaceId} />
+      </div>
     </main>
   );
 }
