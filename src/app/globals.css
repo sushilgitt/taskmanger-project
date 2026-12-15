@@ -2,30 +2,30 @@
    gradients, black pill buttons, bright green accent. Branding is TaskFlow's own. */
 
 :root {
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #f6f8f7;
-  --fg: #0b0f0d;
-  --muted: #5c6661;
-  --subtle: #8a938e;
-  --border: #e3e8e5;
-  --border-strong: #cfd7d2;
-  --green: #20d761;
-  --green-strong: #05c770;
-  --green-soft: #e9fdf1;
-  --green-ink: #067647;
+  --bg: #1d1e22;
+  --surface: #2a2b31;
+  --surface-2: #24252a;
+  --fg: #eceef2;
+  --muted: #9ea3ad;
+  --subtle: #7b808b;
+  --border: #3a3c43;
+  --border-strong: #4b4e57;
+  --green: #5b9dff;
+  --green-strong: #3f86f0;
+  --green-soft: rgba(91, 157, 255, 0.16);
+  --green-ink: #9dc6ff;
   --lime: #aef96c;
-  --ink: #000000;
-  --ink-soft: #1f2623;
-  --danger: #c81e1e;
-  --danger-soft: #fdf0f0;
+  --ink: #5b9dff;
+  --ink-soft: #dfe6f5;
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
   --radius: 16px;
   --radius-sm: 12px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 12px 40px rgba(5, 199, 112, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.45);
   --font-sans: Satoshi, Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-serif: Kalice, "Iowan Old Style", Georgia, "Times New Roman", serif;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 * {
@@ -97,7 +97,7 @@ code {
 .error {
   background: var(--danger-soft);
   color: var(--danger);
-  border: 1px solid rgba(200, 30, 30, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.18);
   padding: 0.65rem 0.9rem;
   border-radius: var(--radius-sm);
   font-size: 0.9rem;
@@ -143,7 +143,7 @@ button:disabled {
 
 .btn.ghost,
 button.ghost {
-  background: #ffffff;
+  background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--ink);
 }
@@ -180,7 +180,7 @@ select {
   padding: 0.6rem 0.9rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
-  background: #ffffff;
+  background: var(--surface);
   color: var(--fg);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -232,7 +232,7 @@ label input {
   justify-content: space-between;
   align-items: center;
   padding: 0.85rem 1.75rem;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(42, 43, 49, 0.85);
   backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--border);
 }
@@ -346,7 +346,7 @@ label input {
     radial-gradient(900px 520px at 8% 0%, rgba(174, 249, 108, 0.38), transparent 62%),
     radial-gradient(900px 480px at 100% 0%, rgba(120, 230, 230, 0.35), transparent 60%),
     radial-gradient(700px 400px at 60% 100%, rgba(32, 215, 97, 0.12), transparent 60%),
-    #ffffff;
+    var(--bg);
 }
 
 .landing-nav {
@@ -410,7 +410,7 @@ label input {
 }
 
 .feature {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(42, 43, 49, 0.85);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.6rem;
@@ -446,7 +446,7 @@ label input {
   color: var(--subtle);
   font-size: 0.85rem;
   border-top: 1px solid var(--border);
-  background: #ffffff;
+  background: var(--surface);
 }
 
 @media (max-width: 760px) {
@@ -636,7 +636,7 @@ tr.done td:first-child strong {
 }
 
 .column h2 .muted {
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0 0.6rem;
@@ -737,7 +737,7 @@ tr.done td:first-child strong {
 }
 
 .danger-card {
-  border-color: rgba(200, 30, 30, 0.25);
+  border-color: rgba(239, 68, 68, 0.25);
 }
 
 .danger-card h2 {
@@ -774,7 +774,7 @@ tr.done td:first-child strong {
   background:
     radial-gradient(800px 420px at 50% -5%, rgba(174, 249, 108, 0.4), transparent 62%),
     radial-gradient(700px 380px at 90% 100%, rgba(120, 230, 230, 0.3), transparent 60%),
-    #ffffff;
+    var(--bg);
 }
 
 .auth .brand {
@@ -893,7 +893,7 @@ tr.done td:first-child strong {
 /* Board preview */
 
 .preview {
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 18px;
   box-shadow: 0 30px 80px rgba(5, 199, 112, 0.18), 0 6px 20px rgba(0, 0, 0, 0.06);
@@ -926,7 +926,7 @@ tr.done td:first-child strong {
 .preview-tabs {
   margin-left: auto;
   display: inline-flex;
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.15rem;
@@ -953,7 +953,7 @@ tr.done td:first-child strong {
 }
 
 .preview-col {
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.6rem;
@@ -979,7 +979,7 @@ tr.done td:first-child strong {
 }
 
 .preview-card {
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-top: 3px solid var(--green);
   border-radius: 10px;
@@ -1069,7 +1069,7 @@ tr.done td:first-child strong {
   display: flex;
   gap: 1.1rem;
   align-items: flex-start;
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.25rem 1.4rem;
@@ -1109,7 +1109,7 @@ tr.done td:first-child strong {
 }
 
 .faq-item {
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 1rem 1.25rem;
@@ -1172,7 +1172,7 @@ tr.done td:first-child strong {
 }
 
 .btn-light {
-  background: #ffffff;
+  background: var(--surface);
   color: var(--ink);
   border-color: #ffffff;
 }
@@ -1331,7 +1331,7 @@ tr.done td:first-child strong {
 
 /* Loading placeholders shown while a page's data loads. */
 .skeleton {
-  background: linear-gradient(90deg, #eef1f4 25%, #f6f8fa 37%, #eef1f4 63%);
+  background: linear-gradient(90deg, #2c2e34 25%, #36383f 37%, #2c2e34 63%);
   background-size: 400% 100%;
   animation: skeleton-shimmer 1.2s ease infinite;
   border-radius: 8px;
@@ -1356,8 +1356,8 @@ tr.done td:first-child strong {
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #b42318;
-  background: #fef3f2;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
 }
 
 /* ---------- App shell: top bar, icon rail, sidebar ---------- */
@@ -1407,7 +1407,7 @@ tr.done td:first-child strong {
 .top-search:focus {
   outline: none;
   border-color: var(--green);
-  background: #fff;
+  background: var(--surface);
 }
 
 .icon-btn {
@@ -1466,13 +1466,13 @@ tr.done td:first-child strong {
 
 .rail-link:hover {
   color: var(--fg);
-  background: #fff;
+  background: var(--surface);
   text-decoration: none;
 }
 
 .rail-link.active {
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
@@ -1740,8 +1740,8 @@ tr.done td:first-child strong {
 }
 
 .dash-tab.warn .dash-count {
-  color: #b42318;
-  background: #fef3f2;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
 }
 
 .dash-count {
@@ -1816,7 +1816,7 @@ tr.done td:first-child strong {
   flex: 0 0 auto;
   border-radius: 999px;
   border: 2px solid var(--border-strong);
-  background: #fff;
+  background: var(--surface);
 }
 
 .dot.status-doing {
